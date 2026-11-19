@@ -1,4 +1,4 @@
-# CamWalkingGame: Control a Robot Dog With Your Body, Fingers or Face (Physical AI Demo)
+# Pose2Paw: Control a Robot Dog With Your Body, Fingers or Face (Physical AI Demo)
 
 **Webcam pose control for Quaddle, an open-source robot dog built on [OpenCat](https://github.com/PetoiCamp/OpenCat), running in your browser.** Your elbows and knees (or two fingers on each hand) drive the robot's four leg joints in real time, so you can make it walk, trot, bound and race. Connect by USB, Bluetooth or Wi-Fi. No robot code, no controller, no cloud: the computer vision runs on your own computer.
 
@@ -33,7 +33,7 @@ The robot reacts to where you are: its eyes follow you, it leans toward you, and
 
 ## Quick start
 
-1. Clone or [download](https://github.com/PetoiCamp/CamWalkingGame/archive/refs/heads/main.zip) this repository.
+1. Clone or [download](https://github.com/PetoiCamp/Pose2Paw/archive/refs/heads/main.zip) this repository.
 2. Run the launcher for your computer from the top-level folder:
 
 | OS | Launch |
