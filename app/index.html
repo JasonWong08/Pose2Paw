@@ -357,7 +357,7 @@
       inset: 0;
       overflow: hidden;
       z-index: 1;
-      background: #000;
+      background: #d1d5db;
       display: none;
     }
     body.camera-on .camera-stage { display: block; }
@@ -366,7 +366,6 @@
       left: 50%;
       top: 50%;
       transform-origin: center center;
-      background: #000;
     }
     #preview {
       position: absolute;
@@ -7262,7 +7261,7 @@
       ctx.beginPath();
       ctx.rect(dx, dy, pane.width, pane.height);
       ctx.clip();
-      ctx.fillStyle = "#000";
+      ctx.fillStyle = getComputedStyle(cameraStage).backgroundColor;
       ctx.fillRect(dx, dy, pane.width, pane.height);
       const frame = syncCameraFrame();
       const { w, h } = frame;
