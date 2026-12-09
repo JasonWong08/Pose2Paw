@@ -220,15 +220,24 @@
     }
 
     .main {
+      --windows-size: clamp(434px, 30cqw, 634px);
+      --windows-visible-size: 0px;
+      --windows-transition: 220ms ease-in-out;
+      position: relative;
+      container-type: size;
       display: flex;
       flex: 1;
       min-height: 0;
     }
 
+    .main.windows-open { --windows-visible-size: var(--windows-size); }
+
     .camera-pane {
       position: relative;
-      flex: 7;
+      container-type: size;
+      flex: 1;
       min-width: 0;
+      min-height: 0;
       background: #000;
       overflow: hidden;
     }
@@ -361,7 +370,8 @@
     }
     #preview {
       position: absolute;
-      inset: 0;
+      top: 0;
+      left: 0;
       width: 100%;
       height: 100%;
       object-fit: cover;
@@ -372,7 +382,8 @@
     }
     #overlay {
       position: absolute;
-      inset: 0;
+      top: 0;
+      left: 0;
       width: 100%;
       height: 100%;
       z-index: 2;
@@ -381,86 +392,98 @@
     }
     /* Outside mirrored stage-inner so text is not flipped */
     .head-prompt {
+      /* Scale every prompt style against the same 1280 × 720 reference area. */
+      --prompt-unit: clamp(0.28px, min(100cqw / 1280, 100cqh / 720), 1px);
+      --prompt-shadow: calc(2 * var(--prompt-unit));
       position: absolute;
       left: 0;
-      top: 0;
+      top: calc(16 * var(--prompt-unit));
       z-index: 4;
       pointer-events: none;
       display: none;
       transform: translate(-50%, -100%);
-      padding: 0.2rem 0.55rem;
-      font: 800 56px system-ui, sans-serif;
+      width: max-content;
+      max-width: calc(var(--prompt-area, 100%) - 16px);
+      padding: calc(3 * var(--prompt-unit)) calc(9 * var(--prompt-unit));
+      font: 800 calc(56 * var(--prompt-unit)) system-ui, sans-serif;
       color: #ffe600;
       text-align: center;
       text-shadow:
-        0 0 3px #000,
-        2px 0 0 #000,
-        -2px 0 0 #000,
-        0 2px 0 #000,
-        0 -2px 0 #000,
-        3px 3px 0 #000;
-      /* Only break on explicit \n — no free wrapping */
-      white-space: pre;
+        0 0 calc(3 * var(--prompt-unit)) #000,
+        var(--prompt-shadow) 0 0 #000,
+        calc(-1 * var(--prompt-shadow)) 0 0 #000,
+        0 var(--prompt-shadow) 0 #000,
+        0 calc(-1 * var(--prompt-shadow)) 0 #000;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
       line-height: 1.12;
     }
     .head-prompt.long {
-      font-size: 36px;
+      font-size: calc(36 * var(--prompt-unit));
       font-weight: 700;
     }
     .head-prompt.countdown {
+      --prompt-count-size: calc(96 * var(--prompt-unit));
       color: #ffe600;
-      font-size: 64px;
+      font-size: calc(64 * var(--prompt-unit));
       font-weight: 800;
       line-height: 1.05;
     }
     .head-prompt.countdown .prompt-count {
       display: block;
-      font-size: 96px;
+      /* Keep the full sequence on one line, including in narrow lanes. */
+      font-size: min(
+        var(--prompt-count-size),
+        calc((100cqw / var(--prompt-columns, 1) - 16px - 18 * var(--prompt-unit)) / 5.75)
+      );
       font-weight: 900;
       margin-top: 0.05em;
+      white-space: nowrap;
+      text-shadow: none;
+    }
+    .prompt-count-text {
+      position: relative;
+      display: inline-block;
+      isolation: isolate;
+      color: transparent;
+      -webkit-text-stroke: max(1px, calc(2 * var(--prompt-unit))) #000;
+    }
+    .prompt-count-fill {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      color: #ffe600;
+      -webkit-text-stroke: 0;
+      clip-path: inset(0 calc(100% - var(--countdown-fill, 0%)) 0 0);
     }
     .head-prompt.ready {
+      --prompt-shadow: calc(3 * var(--prompt-unit));
       color: #7cff6b;
-      font-size: 88px;
+      font-size: calc(88 * var(--prompt-unit));
       font-weight: 900;
-      text-shadow:
-        0 0 4px #000,
-        3px 0 0 #000,
-        -3px 0 0 #000,
-        0 3px 0 #000,
-        0 -3px 0 #000,
-        4px 4px 0 #000;
     }
     .head-prompt.ready.ready-long {
-      font-size: 38px;
+      font-size: calc(38 * var(--prompt-unit));
     }
     .head-prompt.illegal {
       color: #ffe600;
-      font-size: 36px;
+      font-size: calc(36 * var(--prompt-unit));
       font-weight: 700;
     }
     .head-prompt.illegal .prompt-title {
       display: block;
-      font-size: 80px;
+      font-size: calc(80 * var(--prompt-unit));
       font-weight: 900;
       color: #ff1f1f;
       line-height: 1.05;
       margin-bottom: 0.08em;
-      -webkit-text-stroke: 4px #000;
+      -webkit-text-stroke: calc(4 * var(--prompt-unit)) #000;
       paint-order: stroke fill;
-      text-shadow:
-        0 0 2px #000,
-        2px 0 0 #000,
-        -2px 0 0 #000,
-        0 2px 0 #000,
-        0 -2px 0 #000;
     }
     .head-prompt.illegal .prompt-body {
       display: block;
-      font-size: 36px;
       font-weight: 700;
       color: #ffe600;
-      white-space: pre;
     }
     .head-prompt.visible {
       display: block;
@@ -469,19 +492,18 @@
     .head-prompt.below {
       transform: translate(-50%, 0%);
     }
-    .head-prompt.lane {
-      max-width: calc(100% - 12px);
-      box-sizing: border-box;
-      overflow: hidden;
+    .head-prompt.lane.countdown {
+      --prompt-count-size: calc(64 * var(--prompt-unit));
+      font-size: calc(42 * var(--prompt-unit));
     }
-    .head-prompt.lane.countdown { font-size: 42px; }
-    .head-prompt.lane.countdown .prompt-count { font-size: 64px; }
-    .head-prompt.lane.ready { font-size: 56px; }
-    .head-prompt.lane.ready.ready-long { font-size: 24px; }
-    .head-prompt.lane.illegal { font-size: 28px; }
-    .head-prompt.lane.illegal .prompt-title { font-size: 48px; -webkit-text-stroke: 3px #000; }
-    .head-prompt.lane.illegal .prompt-body { font-size: 22px; }
-    .head-prompt.lane.long { font-size: 26px; }
+    .head-prompt.lane.ready { font-size: calc(56 * var(--prompt-unit)); }
+    .head-prompt.lane.ready.ready-long { font-size: calc(24 * var(--prompt-unit)); }
+    .head-prompt.lane.illegal { font-size: calc(22 * var(--prompt-unit)); }
+    .head-prompt.lane.illegal .prompt-title {
+      font-size: calc(48 * var(--prompt-unit));
+      -webkit-text-stroke-width: calc(3 * var(--prompt-unit));
+    }
+    .head-prompt.lane.long { font-size: calc(26 * var(--prompt-unit)); }
     .prompt-layer,
     .body-ip-layer,
     .column-guides {
@@ -620,13 +642,45 @@
       color: #8b949e;
     }
 
+    .windows-clip {
+      position: relative;
+      flex: none;
+      width: var(--windows-visible-size);
+      overflow: hidden;
+      transition: width var(--windows-transition);
+    }
+    .windows-toggle {
+      position: absolute;
+      z-index: 11;
+      top: 8px;
+      right: calc(var(--windows-visible-size) + 8px);
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      border: 1px solid #57606a;
+      border-radius: 6px;
+      background: #21262d;
+      color: #e6edf3;
+      font: 600 1.2rem/1 system-ui, sans-serif;
+      cursor: pointer;
+      transition: right var(--windows-transition);
+    }
+    .windows-toggle:hover { background: #30363d; }
+    .windows-toggle:focus-visible {
+      outline: 2px solid #58a6ff;
+      outline-offset: 2px;
+    }
+
     /* Right panel — styled after PetoiWebCoding */
     .windows-container {
+      position: absolute;
+      top: 0;
+      left: 0;
       display: flex;
       flex-direction: row;
-      flex: 3;
-      min-width: 434px;
-      max-width: 634px;
+      width: var(--windows-size);
       height: 100%;
       overflow: hidden;
       background: #f5f5f5;
@@ -702,7 +756,7 @@
       min-width: 0;
       min-height: 0;
       gap: 6px;
-      overflow: hidden;
+      overflow: hidden auto;
     }
     #consoleWindow {
       display: flex;
@@ -778,6 +832,16 @@
       justify-content: center;
     }
     .area-header .button-group button:hover { background: #e9e9e9; }
+    .console-serial-stack .area-header {
+      display: flex;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+      justify-content: space-between;
+    }
+    .console-serial-stack .button-group {
+      min-width: 0;
+      flex-wrap: wrap;
+    }
     .area-header .button-group button.serial-button {
       background: #007bff;
       color: #fff;
@@ -844,8 +908,9 @@
     #serialInterface {
       display: none;
       flex-direction: column;
+      flex: 1;
+      min-height: 0;
       overflow: hidden;
-      height: 100%;
       background: #1e1e1e;
     }
     #serialContainer.connected #serialInterface {
@@ -861,6 +926,7 @@
     }
     .serial-input-container input {
       flex: 1;
+      min-width: 0;
       padding: 6px 8px;
       border: 1px solid #555;
       border-radius: 4px;
@@ -1203,17 +1269,36 @@
     }
 
     @media (max-width: 800px) {
-      .main { flex-direction: column; }
-      .windows-container {
-        flex: none;
-        max-width: none;
-        min-width: 0;
+      .main {
+        --windows-size: 42cqh;
+        flex-direction: column;
+      }
+      .windows-clip {
         width: 100%;
-        height: 42%;
+        height: var(--windows-visible-size);
+        transition-property: height;
+      }
+      .windows-toggle {
+        right: 8px;
+        transition-property: top;
+      }
+      .main.windows-open .windows-toggle {
+        top: max(8px, calc(100% - var(--windows-size) - 44px));
+      }
+      .windows-container {
+        width: 100%;
+        height: var(--windows-size);
         border-left: none;
         border-top: 1px solid #30363d;
       }
-      .camera-pane { flex: 1; }
+      #angleChartPanel {
+        flex-basis: min(222px, 42%);
+        min-width: 0;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .main { --windows-transition: 0ms; }
     }
   </style>
 </head>
@@ -1322,61 +1407,66 @@
         </div>
       </section>
 
-      <aside class="windows-container" data-i18n-aria="robotConsoleAria">
-        <div id="angleChartPanel">
-          <div class="area-header">
-            <span class="area-title" data-i18n="angleChartTitle">Δa · time ↓</span>
-          </div>
-          <div class="angle-chart-wrap">
-            <canvas id="angleChartCanvas" aria-hidden="true"></canvas>
-          </div>
-          <div class="angle-chart-legend" id="angleChartLegend" aria-hidden="true">
-            <span><i style="background:#58a6ff"></i>LE ← +</span>
-            <span><i style="background:#3fb950"></i>LK ← +</span>
-            <span><i style="background:#f778ba"></i>RE → +</span>
-            <span><i style="background:#e3b341"></i>RK → +</span>
-            <span style="color:#ffe600" data-i18n="angleChartNoteBase">│ yellow=base 0</span>
-            <span id="angleChartNoteCenter" style="color:#8b949e" data-i18n="angleChartNoteCenter">center=−R (elbow stretch)</span>
-          </div>
-        </div>
-        <div class="console-serial-stack">
-          <div id="consoleWindow">
+      <button type="button" id="windowsToggle" class="windows-toggle"
+        aria-controls="windowsPanel" aria-expanded="false" aria-label="Show diagnostic panel"
+        title="Show diagnostic panel" data-i18n-aria="windowsShow" data-i18n-title="windowsShow">←</button>
+      <div class="windows-clip">
+        <aside id="windowsPanel" class="windows-container" data-i18n-aria="robotConsoleAria" inert>
+          <div id="angleChartPanel">
             <div class="area-header">
-              <span class="area-title" data-i18n="console">Console</span>
-              <div class="button-group">
-                <button type="button" class="toggle-button active" id="btnConsoleTime" data-i18n="btnTime">🕐 Time</button>
-                <button type="button" class="toggle-button" id="btnVerbose" data-i18n="btnVerbose" data-i18n-title="btnVerboseTitle" title="Show detailed sent commands and WebSocket responses">📋 Verbose</button>
-                <button type="button" class="clear-button" id="btnClearConsole" data-i18n="btnClear">🗑️ Clear</button>
-              </div>
+              <span class="area-title" data-i18n="angleChartTitle">Δa · time ↓</span>
             </div>
-            <div id="consoleLog" class="dark-scrollbar" tabindex="0"></div>
-          </div>
-
-          <div class="horizontal-resizer" id="consoleSerialDivider"></div>
-
-          <div id="serialContainer">
-            <div class="area-header">
-              <div class="title-section">
-                <span class="area-title" id="serialOutputTitle" data-i18n="serialMonitor">Serial Monitor</span>
-                <div class="serial-port-info" id="serialPortInfo" style="display: none;"></div>
-              </div>
-              <div class="button-group">
-                <button type="button" class="serial-button" id="openSerialBtn" data-i18n="btnConnect">🔌 Connect</button>
-                <button type="button" class="toggle-button active" id="btnSerialTime" style="display: none;" data-i18n="btnTime">🕐 Time</button>
-                <button type="button" class="clear-button" id="closeSerialBtn" style="display: none;" data-i18n="btnClose">❌ Close</button>
-                <button type="button" class="clear-button" id="clearSerialBtn" style="display: none;" data-i18n="btnClear">🗑️ Clear</button>
-              </div>
+            <div class="angle-chart-wrap">
+              <canvas id="angleChartCanvas" aria-hidden="true"></canvas>
             </div>
-            <div id="serialInterface">
-              <div class="serial-output dark-scrollbar" id="serialOutput" tabindex="0"></div>
-              <div class="serial-input-container">
-                <input type="text" id="serialInput" data-i18n-placeholder="serialPlaceholder" placeholder="Enter content to send" autocomplete="off" />
-                <button type="button" id="btnSendSerial" data-i18n="btnSend">Send</button>
-              </div>
+            <div class="angle-chart-legend" id="angleChartLegend" aria-hidden="true">
+              <span><i style="background:#58a6ff"></i>LE ← +</span>
+              <span><i style="background:#3fb950"></i>LK ← +</span>
+              <span><i style="background:#f778ba"></i>RE → +</span>
+              <span><i style="background:#e3b341"></i>RK → +</span>
+              <span style="color:#ffe600" data-i18n="angleChartNoteBase">│ yellow=base 0</span>
+              <span id="angleChartNoteCenter" style="color:#8b949e" data-i18n="angleChartNoteCenter">center=−R (elbow stretch)</span>
             </div>
           </div>
-        </div>
-      </aside>
+          <div class="console-serial-stack">
+            <div id="consoleWindow">
+              <div class="area-header">
+                <span class="area-title" data-i18n="console">Console</span>
+                <div class="button-group">
+                  <button type="button" class="toggle-button active" id="btnConsoleTime" data-i18n="btnTime">🕐 Time</button>
+                  <button type="button" class="toggle-button" id="btnVerbose" data-i18n="btnVerbose" data-i18n-title="btnVerboseTitle" title="Show detailed sent commands and WebSocket responses">📋 Verbose</button>
+                  <button type="button" class="clear-button" id="btnClearConsole" data-i18n="btnClear">🗑️ Clear</button>
+                </div>
+              </div>
+              <div id="consoleLog" class="dark-scrollbar" tabindex="0"></div>
+            </div>
+
+            <div class="horizontal-resizer" id="consoleSerialDivider"></div>
+
+            <div id="serialContainer">
+              <div class="area-header">
+                <div class="title-section">
+                  <span class="area-title" id="serialOutputTitle" data-i18n="serialMonitor">Serial Monitor</span>
+                  <div class="serial-port-info" id="serialPortInfo" style="display: none;"></div>
+                </div>
+                <div class="button-group">
+                  <button type="button" class="serial-button" id="openSerialBtn" data-i18n="btnConnect">🔌 Connect</button>
+                  <button type="button" class="toggle-button active" id="btnSerialTime" style="display: none;" data-i18n="btnTime">🕐 Time</button>
+                  <button type="button" class="clear-button" id="closeSerialBtn" style="display: none;" data-i18n="btnClose">❌ Close</button>
+                  <button type="button" class="clear-button" id="clearSerialBtn" style="display: none;" data-i18n="btnClear">🗑️ Clear</button>
+                </div>
+              </div>
+              <div id="serialInterface">
+                <div class="serial-output dark-scrollbar" id="serialOutput" tabindex="0"></div>
+                <div class="serial-input-container">
+                  <input type="text" id="serialInput" data-i18n-placeholder="serialPlaceholder" placeholder="Enter content to send" autocomplete="off" />
+                  <button type="button" id="btnSendSerial" data-i18n="btnSend">Send</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
     </div>
   </div>
 
@@ -1636,6 +1726,8 @@
         notConnected: "Not connected",
         sendFailed: "Send failed",
         robotConsoleAria: "Robot console",
+        windowsShow: "Show diagnostic panel",
+        windowsHide: "Hide diagnostic panel",
         angleChartTitle: "Δa · time ↓",
         angleChartNoteBase: "│ yellow=base 0",
         angleChartNoteCenter: "center=−R (elbow stretch)",
@@ -1834,6 +1926,8 @@
         notConnected: "未连接",
         sendFailed: "发送失败",
         robotConsoleAria: "机器人控制台",
+        windowsShow: "展开诊断面板",
+        windowsHide: "收起诊断面板",
         angleChartTitle: "Δa · 时间↓",
         angleChartNoteBase: "│ 黄线=base 0",
         angleChartNoteCenter: "中线=−R（肘舒展）",
@@ -1988,6 +2082,8 @@
     const FINGER_ILLEGAL_RESET_MS = 2000;
     const COUNTDOWN_START = 3;
     const COUNTDOWN_STEP_MS = 1000;
+    const COUNTDOWN_FILL_INTERVAL_MS = 500;
+    const COUNTDOWN_SEQUENCE = "3 . . 2 . . 1";
     const READY_FLASH_MS = 900;
 
     const READY_PHASE = {
@@ -2058,6 +2154,10 @@
     const cameraPane = document.getElementById("cameraPane");
     const cameraStage = document.getElementById("cameraStage");
     const cameraStageInner = document.getElementById("cameraStageInner");
+    const windowsToggle = document.getElementById("windowsToggle");
+    const windowsPanel = document.getElementById("windowsPanel");
+    const windowsClip = windowsPanel.parentElement;
+    const stackedLayout = window.matchMedia("(max-width: 800px)");
     const columnGuidesEl = document.getElementById("columnGuides");
     const promptLayerEl = document.getElementById("promptLayer");
     const bodyIpLayerEl = document.getElementById("bodyIpLayer");
@@ -2821,18 +2921,31 @@
       };
     }
 
-    function fillHeadPromptContent(el, text, phase) {
+    function fillHeadPromptContent(el, text, phase, countdownFill = 0) {
       if (phase === READY_PHASE.READY_FLASH) {
         el.classList.add("ready");
         el.classList.toggle("ready-long", text.length > 20);
         el.textContent = text;
       } else if (phase === READY_PHASE.COUNTDOWN) {
         el.classList.add("countdown");
-        const parts = text.split("\n");
-        const label = escapeHtml(parts[0] || "Get Ready");
-        const num = escapeHtml(parts[1] != null ? parts[1] : "");
-        el.innerHTML =
-          label + (num !== "" ? '\n<span class="prompt-count">' + num + "</span>" : "");
+        const label = text.split("\n")[0] || "Get Ready";
+        let count = el.querySelector(".prompt-count-text");
+        if (!count) {
+          el.innerHTML =
+            escapeHtml(label) +
+            '<span class="prompt-count"><span class="prompt-count-text">' +
+            COUNTDOWN_SEQUENCE +
+            '<span class="prompt-count-fill" aria-hidden="true">' +
+            COUNTDOWN_SEQUENCE +
+            "</span></span></span>";
+          count = el.querySelector(".prompt-count-text");
+        } else if (el.firstChild.nodeValue !== label) {
+          el.firstChild.nodeValue = label;
+        }
+        const fill = countdownFill + "%";
+        if (count.style.getPropertyValue("--countdown-fill") !== fill) {
+          count.style.setProperty("--countdown-fill", fill);
+        }
       } else if (phase === READY_PHASE.WAITING) {
         el.classList.add("illegal");
         const nl = text.indexOf("\n");
@@ -2851,28 +2964,48 @@
       }
     }
 
-    function placePromptEl(el, { column = null, columns = 1, screenX = null } = {}) {
-      const { w: pw } = paneSize();
-      el.classList.add("below");
-      if (column != null && columns > 1) {
-        const colW = pw / columns;
-        el.style.left = (column + 0.5) * colW + "px";
-        el.classList.add("lane");
-      } else if (screenX != null && controlLayout.mode === "assign") {
-        el.style.left = Math.max(48, Math.min(pw - 48, screenX)) + "px";
-        el.classList.remove("lane");
+    function fillReadyGatePrompt(el, gate, now) {
+      // Draw the fully filled sequence on the frame that enters READY_FLASH.
+      if (gate.phase === READY_PHASE.READY_FLASH && gate.legal && now === gate.stepStartedAt) {
+        fillHeadPromptContent(el, t("getReadyN", { n: 1 }), READY_PHASE.COUNTDOWN, 100);
+      } else if (gate.phase === READY_PHASE.COUNTDOWN) {
+        const elapsed = (COUNTDOWN_START - gate.count) * COUNTDOWN_STEP_MS +
+          Math.min(COUNTDOWN_STEP_MS, now - gate.stepStartedAt);
+        const filledMs = Math.floor(elapsed / COUNTDOWN_FILL_INTERVAL_MS) *
+          COUNTDOWN_FILL_INTERVAL_MS;
+        const fill = 100 * filledMs / (COUNTDOWN_START * COUNTDOWN_STEP_MS);
+        fillHeadPromptContent(el, gate.prompt, gate.phase, fill);
       } else {
-        el.style.left = pw / 2 + "px";
+        fillHeadPromptContent(el, gate.prompt, gate.phase);
+      }
+    }
+
+    function placePromptEl(el, { column = null, columns = 1, screenX = null } = {}) {
+      el.classList.add("below");
+      el.style.setProperty("--prompt-area", 100 / columns + "%");
+      el.style.setProperty("--prompt-columns", columns);
+      if (column != null && columns > 1) {
+        el.style.left = ((column + 0.5) * 100) / columns + "%";
+        el.classList.add("lane");
+      } else {
+        if (screenX != null && controlLayout.mode === "assign") {
+          const { w } = paneSize();
+          const inset = el.classList.contains("countdown")
+            ? Math.min(w / 2, Math.max(48, el.offsetWidth / 2))
+            : 48;
+          el.style.left = Math.max(inset, Math.min(w - inset, screenX)) + "px";
+        } else {
+          el.style.left = "50%";
+        }
         el.classList.remove("lane");
       }
-      el.style.top = "16px";
     }
 
     /**
      * Render ready prompts for current assignments.
      * Lanes mode: one prompt per column. Otherwise controllers (or empty-frame illegal).
      */
-    function showReadyPrompts(assignments, { emptyFramePrompt = "" } = {}) {
+    function showReadyPrompts(assignments, { emptyFramePrompt = "", now } = {}) {
       if (!promptLayerEl) return;
       const clearClasses = [
         "visible",
@@ -2900,7 +3033,7 @@
             promptOverlayBoxes[i] = null;
             continue;
           }
-          fillHeadPromptContent(el, text, gate.phase);
+          fillReadyGatePrompt(el, gate, now);
           placePromptEl(el, { column: i, columns: cols });
           el.classList.add("visible");
           promptOverlayBoxes[i] = measurePromptBox(el);
@@ -2941,11 +3074,12 @@
           used++;
           continue;
         }
-        fillHeadPromptContent(el, text, gate.phase);
+        fillReadyGatePrompt(el, gate, now);
+        el.classList.add("visible");
         placePromptEl(el, {
+          columns: el.classList.contains("countdown") ? controllers.length : 1,
           screenX: multi ? asg.person.screenX : null,
         });
-        el.classList.add("visible");
         promptOverlayBoxes[used] = measurePromptBox(el);
         used++;
       }
@@ -5134,16 +5268,67 @@
       return { w, h };
     }
 
-    function applyCameraRotation() {
+    let cameraFrame;
+    let overlayFrame;
+
+    function positionCameraLayer(el, x, y, w, h) {
+      el.style.left = x + "px";
+      el.style.top = y + "px";
+      el.style.width = w + "px";
+      el.style.height = h + "px";
+    }
+
+    function overlayBounds(frame) {
+      // Keep the last tracking drawing aligned with the video between inference frames.
+      const scale = frame.videoW / overlayFrame.videoW;
+      const w = overlayFrame.w * scale;
+      const h = overlayFrame.h * scale;
+      return { x: (frame.w - w) / 2, y: (frame.h - h) / 2, w, h };
+    }
+
+    function positionOverlay(frame) {
+      if (!overlayFrame) return;
+      const { x, y, w, h } = overlayBounds(frame);
+      positionCameraLayer(overlay, x, y, w, h);
+    }
+
+    function syncCameraFrame() {
       const { w, h } = stageSize();
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      const stacked = stackedLayout.matches;
+      const visible = stacked ? windowsClip.clientHeight : windowsClip.clientWidth;
+      const full = stacked ? windowsPanel.offsetHeight : windowsPanel.offsetWidth;
+      const progress = Math.min(1, visible / (full || 1));
+      if (cameraFrame && cameraFrame.w === w && cameraFrame.h === h &&
+          cameraFrame.vw === vw && cameraFrame.vh === vh && cameraFrame.progress === progress) {
+        return cameraFrame;
+      }
+
+      // Follow the animated layout so the video moves smoothly from cover to contain.
+      const cover = vw && vh ? Math.max(w / vw, h / vh) : 1;
+      const contain = vw && vh ? Math.min(w / vw, h / vh) : 1;
+      const scale = cover + (contain - cover) * progress;
+      const videoW = vw ? vw * scale : w;
+      const videoH = vh ? vh * scale : h;
+      const videoX = (w - videoW) / 2;
+      const videoY = (h - videoH) / 2;
+      cameraFrame = { w, h, vw, vh, progress, videoW, videoH, videoX, videoY };
+
       cameraStageInner.style.width = w + "px";
       cameraStageInner.style.height = h + "px";
       cameraStageInner.style.marginLeft = -w / 2 + "px";
       cameraStageInner.style.marginTop = -h / 2 + "px";
+      positionCameraLayer(video, videoX, videoY, videoW, videoH);
+      positionOverlay(cameraFrame);
+      return cameraFrame;
+    }
+
+    function applyCameraRotation() {
       // Mirror first, then rotate CCW (CSS applies right-to-left)
       cameraStageInner.style.transform =
         "rotate(" + -cameraRotation + "deg) scaleX(-1)";
-      resizeOverlay();
+      syncCameraFrame();
       if (btnRotateCamera) {
         btnRotateCamera.title = t("rotateCameraTitle") + " (" + cameraRotation + "°)";
       }
@@ -5155,35 +5340,33 @@
       addConsoleMessage("Camera view rotated CCW to " + cameraRotation + "°", "good");
     }
 
-    function resizeOverlay() {
+    function prepareOverlayFrame() {
+      const frame = syncCameraFrame();
+      if (overlayFrame !== frame) {
+        overlayFrame = frame;
+        positionOverlay(frame);
+      }
       const dpr = window.devicePixelRatio || 1;
-      const { w, h } = stageSize();
-      overlay.width = Math.round(w * dpr);
-      overlay.height = Math.round(h * dpr);
-      overlay.style.width = w + "px";
-      overlay.style.height = h + "px";
+      const width = Math.round(frame.w * dpr);
+      const height = Math.round(frame.h * dpr);
+      if (overlay.width !== width) overlay.width = width;
+      if (overlay.height !== height) overlay.height = height;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
 
-    window.addEventListener("resize", applyCameraRotation);
+    video.addEventListener("resize", syncCameraFrame);
+    window.addEventListener("resize", syncCameraFrame);
     if (typeof ResizeObserver !== "undefined") {
-      new ResizeObserver(applyCameraRotation).observe(cameraPane);
+      new ResizeObserver(syncCameraFrame).observe(cameraPane);
     }
 
     function landmarkToClient(lm) {
-      const vw = video.videoWidth;
-      const vh = video.videoHeight;
-      const { w: cw, h: ch } = stageSize();
-      if (!vw || !vh) return { x: 0, y: 0, vis: 0 };
-      const scale = Math.max(cw / vw, ch / vh);
-      const dispW = vw * scale;
-      const dispH = vh * scale;
-      const ox = (cw - dispW) / 2;
-      const oy = (ch - dispH) / 2;
+      const frame = cameraFrame;
+      if (!frame?.vw || !frame.vh) return { x: 0, y: 0, vis: 0 };
       // Mirror is applied on the stage; landmarks stay in camera space (no 1-x here).
       return {
-        x: ox + lm.x * vw * scale,
-        y: oy + lm.y * vh * scale,
+        x: frame.videoX + lm.x * frame.videoW,
+        y: frame.videoY + lm.y * frame.videoH,
         vis: lm.visibility ?? lm.presence ?? 1,
       };
     }
@@ -5841,7 +6024,7 @@
         drawJoint(rk, LINE.drop, 12);
       }
 
-      showReadyPrompts(controlLayout.assignments);
+      showReadyPrompts(controlLayout.assignments, { now });
       showBodyIpLabels(controlLayout.assignments);
       coordTextEl.textContent = lines.join("\n");
 
@@ -6235,7 +6418,7 @@
         }
       }
 
-      showReadyPrompts(controlLayout.assignments);
+      showReadyPrompts(controlLayout.assignments, { now });
       showBodyIpLabels(controlLayout.assignments);
       coordTextEl.textContent = lines.join("\n");
       statPoseEl.textContent = String(handCount);
@@ -7081,21 +7264,20 @@
       ctx.clip();
       ctx.fillStyle = "#000";
       ctx.fillRect(dx, dy, pane.width, pane.height);
-      const { w, h } = stageSize();
+      const frame = syncCameraFrame();
+      const { w, h } = frame;
       ctx.translate(dx + pane.width / 2, dy + pane.height / 2);
       // CSS transform "rotate(-deg) scaleX(-1)" applies scaleX first.
       ctx.rotate((-cameraRotation * Math.PI) / 180);
       ctx.scale(-1, 1);
       ctx.translate(-w / 2, -h / 2);
-      const vw = video.videoWidth;
-      const vh = video.videoHeight;
-      if (vw && vh && video.readyState >= 2) {
-        const s = Math.max(w / vw, h / vh);
-        const dw = vw * s;
-        const dh = vh * s;
-        ctx.drawImage(video, (w - dw) / 2, (h - dh) / 2, dw, dh);
+      if (frame.vw && frame.vh && video.readyState >= 2) {
+        ctx.drawImage(video, frame.videoX, frame.videoY, frame.videoW, frame.videoH);
       }
-      if (overlay.width && overlay.height) ctx.drawImage(overlay, 0, 0, w, h);
+      if (overlayFrame) {
+        const bounds = overlayBounds(frame);
+        ctx.drawImage(overlay, bounds.x, bounds.y, bounds.w, bounds.h);
+      }
       ctx.restore();
     }
 
@@ -7112,12 +7294,21 @@
       ctx.fillStyle = "#0f1419";
       ctx.fillRect(0, 0, appBox.width, appBox.height);
       paintChromeSubtree(ctx, appBox, document.querySelector(".top-bar"));
-      paintChromeSubtree(ctx, appBox, document.querySelector(".windows-container"));
+      const panel = windowsClip.getBoundingClientRect();
+      if (panel.width && panel.height) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(panel.left - appBox.left, panel.top - appBox.top, panel.width, panel.height);
+        ctx.clip();
+        paintChromeSubtree(ctx, appBox, windowsPanel);
+        ctx.restore();
+      }
       paintCameraView(ctx, appBox);
       paintChromeSubtree(ctx, appBox, promptLayerEl);
       paintChromeSubtree(ctx, appBox, bodyIpLayerEl);
       paintChromeSubtree(ctx, appBox, document.getElementById("hudCoords"));
       paintChromeSubtree(ctx, appBox, document.getElementById("hudStats"));
+      paintChromeSubtree(ctx, appBox, windowsToggle);
       return canvas.toDataURL("image/jpeg", 0.85);
     }
 
@@ -7184,6 +7375,7 @@
       lastVideoTime = video.currentTime;
 
       try {
+        prepareOverlayFrame();
         if (fingerMode) {
           renderFingers(handLandmarker.detectForVideo(video, Math.round(now)));
         } else if (trackMode === "eye") {
@@ -7772,6 +7964,18 @@
     btnResetCalib.addEventListener("click", resetCalibration);
     document.getElementById("btnResetCalibHud").addEventListener("click", resetCalibration);
     btnRotateCamera.addEventListener("click", rotateCameraView);
+    windowsToggle.addEventListener("click", () => {
+      const open = windowsToggle.closest(".main").classList.toggle("windows-open");
+      const labelKey = open ? "windowsHide" : "windowsShow";
+      if (!open && windowsPanel.contains(document.activeElement)) windowsToggle.focus();
+      windowsPanel.inert = !open;
+      windowsToggle.textContent = open ? "→" : "←";
+      windowsToggle.setAttribute("aria-expanded", String(open));
+      windowsToggle.dataset.i18nAria = labelKey;
+      windowsToggle.dataset.i18nTitle = labelKey;
+      windowsToggle.setAttribute("aria-label", t(labelKey));
+      windowsToggle.title = t(labelKey);
+    });
     document.getElementById("langSelect").addEventListener("change", (e) => {
       currentLang = e.target.value === "zh" ? "zh" : "en";
       try {
