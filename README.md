@@ -116,7 +116,7 @@ Physical AI is AI that perceives the real world and acts in it through a body. H
   limits: [[lo, hi], ...] | null,// per jointIds entry; null = ±125 only
   gaitJoints: [a, b, c, d],      // joints driven by the 4-value gait output [L-Elbow, R-Elbow, R-Knee, L-Knee]
                                  //   (Finger mode, and Elbow & Knee mode when poseMapping is "stretch")
-  poseMapping: "stretch",        // Elbow & Knee mode controller (a POSE_CONTROLLERS key)
+  poseMapping: "stretch" | "imitation", // Elbow & Knee mode controller (a POSE_CONTROLLERS key)
   imitation: { headTiltOffset, backShoulder, backKneeBase, backKneeSpineDiv } | null,
   initCmds: [{ token, params, label }], // sent after connect
   bodyFollow: true | false,      // Body Follow mode allowed
@@ -125,7 +125,7 @@ Physical AI is AI that perceives the real world and acts in it through a body. H
 
 2. Use the firmware's exact `MODEL` string in `models`, from its `OpenCat.h`. The app sends `?` on USB and Bluetooth connect and picks the profile from the reply. Over Wi-Fi, pick it in the Robot menu.
 3. Run `node --test tests/`. The schema test checks every entry.
-4. If the robot needs a new Elbow & Knee mapping, add a function to `POSE_CONTROLLERS` in `app/index.html` and name it in `poseMapping`. Only `"stretch"` exists so far.
+4. If the robot needs a new Elbow & Knee mapping, add a function to `POSE_CONTROLLERS` in `app/index.html` and name it in `poseMapping`. `"stretch"` (Quaddle) and `"imitation"` (Nybble Q) exist so far.
 5. Add a test block for the robot in `tests/robot-profiles.test.mjs`.
 
 In Finger mode and in `"stretch"` mapping, each of the 4 `gaitJoints` swings ±25° around its `neutral` value, so pick `neutral` as the centre of the motion you want.
@@ -134,7 +134,7 @@ In Finger mode and in `"stretch"` mapping, each of the 4 `gaitJoints` swings ±2
 
 **Do I need to write code?** No. Open the page, connect the robot and move.
 
-**Which robots does it work with?** [Quaddle](https://www.petoi.com/pages/quaddle-educational-robot-kit?utm_source=github&utm_medium=readme&utm_campaign=camwalkinggame). The mapping is written for Quaddle's four leg joints, one per elbow and knee. Bittle and Nybble aren't supported yet, and we'd welcome a pull request that adds them. A good starting point is our earlier [OpenCat Imitation demo](https://docs.petoi.com/applications/opencat-imitation-tutorial), which had Nybble imitate human body movements ([code](https://github.com/PetoiCamp/OpenCat-Imitation)).
+**Which robots does it work with?** [Quaddle](https://www.petoi.com/pages/quaddle-educational-robot-kit?utm_source=github&utm_medium=readme&utm_campaign=camwalkinggame). The mapping is written for Quaddle's four leg joints, one per elbow and knee. **Nybble Q (experimental)** also works: in Elbow & Knee mode it moves the head, front legs and torso twist, ported from [OpenCat-Imitation](https://github.com/PetoiCamp/OpenCat-Imitation), and in Finger mode it moves the front legs. Body Follow is Quaddle-only. Classic Nybble (NyBoard) and Bittle aren't supported yet, and we'd welcome a pull request that adds them (see "Adding a robot"). A good starting point is our earlier [OpenCat Imitation demo](https://docs.petoi.com/applications/opencat-imitation-tutorial), which had Nybble imitate human body movements ([code](https://github.com/PetoiCamp/OpenCat-Imitation)).
 
 **Which browsers work?** Chrome (it uses Web Serial and Web Bluetooth). We haven't tested other browsers.
 
