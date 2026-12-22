@@ -1571,6 +1571,13 @@
       HandLandmarker,
       PoseLandmarker,
     } from "./vendor/mediapipe/tasks-vision/vision_bundle.mjs";
+    import {
+      ROBOT_PROFILES,
+      gaitValues,
+      jointPairs,
+      encodeCommand,
+      profileIdFromReply,
+    } from "./robot-profiles.js";
 
     const LANG_STORAGE_KEY = "camWalkingGame.lang";
     const I18N = {
@@ -2061,8 +2068,8 @@
     let poseModelSource = "local"; // "local" | "cache"
     const BAUD = 115200;
     /** Robot joints 2..5 map to LE, RE, RK, LK (a[0..3]). */
-    const B_BASE = [5, 5, 25, 25];
-    const ROBOT_JOINT_IDS = [2, 3, 4, 5];
+    const B_BASE = ROBOT_PROFILES.quaddle.neutral;
+    const ROBOT_JOINT_IDS = ROBOT_PROFILES.quaddle.jointIds;
     /** Usable angle range around baseline: [b - RANGE, b + RANGE]. */
     const ANGLE_RANGE = 25;
     /** Minimum pitch span (degrees) before mapping is considered valid. */
@@ -3638,23 +3645,6 @@
       robotIpInput.value = target;
       refreshConnectedUi();
       addConsoleMessage("WiFi connected: " + target + " (devices: " + petoiPool.list().length + ")", "good");
-    }
-
-    /**
-     * Petoi command encoder (from WebCoding).
-     * - lowercase (e.g. 'i'): ASCII text  "i2 25 3 25..."
-     * - UPPERCASE (e.g. 'I' = T_INDEXED_SIMULTANEOUS_BIN): binary
-     *   bytes [token..., param0&0xff, ..., 126('~')] as "bytes:[...]"
-     */
-    function encodeCommand(token, params) {
-      if (token.charCodeAt(0) >= 65 && token.charCodeAt(0) <= 90) {
-        const byteArray = [];
-        for (let i = 0; i < token.length; i++) byteArray.push(token.charCodeAt(i));
-        for (let i = 0; i < params.length; i++) byteArray.push(params[i] & 0xff);
-        byteArray.push(126); // '~' terminator for binary tokens
-        return "bytes:" + JSON.stringify(byteArray);
-      }
-      return params.length > 0 ? `${token}${params.join(" ")}` : token;
     }
 
     /** "bytes:[...]" → Uint8Array for serial / base64 packing. */
