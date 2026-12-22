@@ -2100,7 +2100,6 @@
     const BAUD = 115200;
     /** Robot joints 2..5 map to LE, RE, RK, LK (a[0..3]). */
     const B_BASE = ROBOT_PROFILES.quaddle.neutral;
-    const ROBOT_JOINT_IDS = ROBOT_PROFILES.quaddle.jointIds;
     /** Usable angle range around baseline: [b - RANGE, b + RANGE]. */
     const ANGLE_RANGE = 25;
     /** Minimum pitch span (degrees) before mapping is considered valid. */
@@ -6219,10 +6218,10 @@
               lastControlSnapshot.phase === "warmup")
           ) {
             const { a } = lastControlSnapshot;
-            lines.push(`  b=[${B_BASE.join(",")}]  range=±${ANGLE_RANGE}`);
+            lines.push(`  b=[${activeProfile().neutral.join(",")}]  range=±${ANGLE_RANGE}`);
             lines.push(`  a=[${a.join(",")}]`);
             lines.push(
-              `  I ${ROBOT_JOINT_IDS.map((id, i) => id + " " + a[i]).join(" ")} (bin)`
+              `  I ${activeProfile().jointIds.map((id, i) => id + " " + a[i]).join(" ")} (bin)`
             );
           }
         } else {
