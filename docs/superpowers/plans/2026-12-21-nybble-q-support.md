@@ -771,4 +771,4 @@ git commit -m "Add Nybble Q profile and OpenCat-Imitation math"
 - The tail (joint 2) is not driven.
 - Head tracking is OpenCat-Imitation's nose-only estimate, kept as is (Kai, 2026-12-21). Pan reacts to a head turn or a sideways tilt alike. Nod reacts to nose height relative to shoulder width, so shrugging or leaning also moves it. Using the eye and ear landmarks was considered and deferred.
 - `imitationValues` assumes the joint order `[0,1,8,9,10,11,12,13,14,15]`. A Bittle X imitation profile would use the same order. Its constants would come from the Bittle branch of `control.py`, which has not been checked on Bittle X.
-- Open question for Kai: does a shipping Nybble Q run `OpenCatEsp32-Quadruped-Robot` or `OpenCatEsp32S3`? Both have a `MODEL "Nybble Q"` build. The limits above come from the first.
+- Settled by Kai (2026-12-22): Nybble Q and Bittle X run `OpenCatEsp32-Quadruped-Robot`, the firmware the limits above come from. The `MODEL "Nybble Q"` build in `OpenCatEsp32S3` is not the shipping one.
