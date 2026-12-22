@@ -4424,15 +4424,28 @@
       return vias.join("+") || "ok";
     }
 
+    const MODEL_QUERY_TIMEOUT_MS = 1000;
+    /** USB/BLE only: send `?`, read MODEL from the serial buffer. null if no known reply. */
+    async function detectRobotProfile() {
+      if (!transport.isConnected()) return null;
+      const from = transport.serialBuffer.length;
+      await transport.send("?", { addNewline: true, logConsole: false, logSerial: false });
+      const start = Date.now();
+      while (Date.now() - start < MODEL_QUERY_TIMEOUT_MS) {
+        const id = profileIdFromReply(transport.serialBuffer.slice(from));
+        if (id) return id;
+        await new Promise((r) => setTimeout(r, 20));
+      }
+      return null;
+    }
+
     /**
-     * First connect and every reconnect: `z1` then `gb` (IMU balance off).
+     * First connect and every reconnect: send the active profile's init
+     * commands (Quaddle: `z1` then `gb`, IMU balance off). USB/BLE detect the
+     * robot with `?` first.
      */
     function sendConnectInitCmds({ ip = null, serial = false } = {}) {
       const timeoutMs = Math.max(CMD_ACK_TIMEOUT_MS, 800);
-      const cmds = [
-        { command: encodeCommand("z", ["1"]), token: "z", label: "z1" },
-        { command: encodeCommand("g", ["b"]), token: "g", label: "gb" },
-      ];
       const sendOne = (item) => {
         if (serial) {
           if (!transport.isConnected()) return Promise.reject(new Error("Serial not connected"));
@@ -4451,6 +4464,21 @@
         });
       };
       (async () => {
+        if (serial) {
+          let id = null;
+          try {
+            id = await detectRobotProfile();
+          } catch (e) {
+            addConsoleMessage("Robot query failed: " + (e.message || e), "warn");
+          }
+          if (id) setRobotProfile(id, { source: "detected" });
+          else addConsoleMessage("Robot not detected; using " + activeProfile().label + " (Robot menu)", "warn");
+        }
+        const cmds = activeProfile().initCmds.map((c) => ({
+          command: encodeCommand(c.token, c.params),
+          token: c.token,
+          label: c.label,
+        }));
         for (const item of cmds) {
           try {
             const via = await sendOne(item);
