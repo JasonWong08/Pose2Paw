@@ -102,6 +102,32 @@ Webcam → [MediaPipe](https://ai.google.dev/edge/mediapipe) pose or hand landma
 
 Physical AI is AI that perceives the real world and acts in it through a body. Here, an on-device computer vision model perceives your body or hands, and a real robot dog moves in response. You stay in control (pose-based teleoperation), so it's a gentle first step: students watch the perception side work live, and feel the control side, coordinating four joints into a gait, with their own bodies.
 
+## Adding a robot
+
+1. Add an entry to `ROBOT_PROFILES` in `app/robot-profiles.js`:
+
+```js
+{
+  id: "nybbleQ",                 // key in ROBOT_PROFILES, stored in localStorage
+  label: "Nybble Q",             // Robot menu text
+  models: ["Nybble Q"],          // exact firmware MODEL lines that select this profile
+  jointIds: [...],               // joints this robot is sent, in the order of every values array
+  neutral: [...],                // resting angle per jointIds entry
+  limits: [[lo, hi], ...] | null,// per jointIds entry; null = int8 only
+  gaitJoints: [a, b, c, d],      // joints driven by the 4-value gait output [L-Elbow, R-Elbow, R-Knee, L-Knee]
+                                 //   (Finger mode, and Elbow & Knee mode when poseMapping is "stretch")
+  poseMapping: "stretch",        // Elbow & Knee mode controller (a POSE_CONTROLLERS key)
+  imitation: { headTiltOffset, backShoulder, backKneeBase, backKneeSpineDiv } | null,
+  initCmds: [{ token, params, label }], // sent after connect
+  bodyFollow: true | false,      // Body Follow mode allowed
+}
+```
+
+2. Use the firmware's exact `MODEL` string in `models`, from its `OpenCat.h`. The app sends `?` on USB and Bluetooth connect and picks the profile from the reply. Over Wi-Fi, pick it in the Robot menu.
+3. Run `node --test tests/`. The schema test checks every entry.
+4. If the robot needs a new Elbow & Knee mapping, add a function to `POSE_CONTROLLERS` in `app/index.html` and name it in `poseMapping`. Only `"stretch"` exists so far.
+5. Add a test block for the robot in `tests/robot-profiles.test.mjs`.
+
 ## FAQ
 
 **Do I need to write code?** No. Open the page, connect the robot and move.
