@@ -21,7 +21,7 @@ export const ROBOT_PROFILES = {
   },
 };
 
-/** Clamp to the profile's limits and to int8 (binary `I`), then round. */
+/** Clamp to the profile's limits and to ±125 (inside int8 for binary `I`), then round. */
 export function clampToProfile(profile, values) {
   return values.map((v, i) => {
     const [lo, hi] = profile.limits ? profile.limits[i] : [-125, 125];
@@ -66,9 +66,14 @@ export function encodeCommand(token, params) {
   return params.length > 0 ? `${token}${params.join(" ")}` : token;
 }
 
-/** Serial text after `?` → id of the profile whose `models` has an exact line, else null. */
+/**
+ * Serial text after `?` → id of the profile whose `models` has an exact line, else null.
+ * Only complete lines count: an unterminated "Bittle X" may still become "Bittle X+Arm".
+ */
 export function profileIdFromReply(text) {
-  for (const line of String(text).split(/\r?\n|\r/)) {
+  const lines = String(text).split(/\r?\n|\r/);
+  lines.pop(); // the text after the last line break is not a complete line
+  for (const line of lines) {
     const model = line.trim();
     for (const p of Object.values(ROBOT_PROFILES)) {
       if (p.models.includes(model)) return p.id;

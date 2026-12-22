@@ -113,7 +113,7 @@ Physical AI is AI that perceives the real world and acts in it through a body. H
   models: ["Nybble Q"],          // exact firmware MODEL lines that select this profile
   jointIds: [...],               // joints this robot is sent, in the order of every values array
   neutral: [...],                // resting angle per jointIds entry
-  limits: [[lo, hi], ...] | null,// per jointIds entry; null = int8 only
+  limits: [[lo, hi], ...] | null,// per jointIds entry; null = ±125 only
   gaitJoints: [a, b, c, d],      // joints driven by the 4-value gait output [L-Elbow, R-Elbow, R-Knee, L-Knee]
                                  //   (Finger mode, and Elbow & Knee mode when poseMapping is "stretch")
   poseMapping: "stretch",        // Elbow & Knee mode controller (a POSE_CONTROLLERS key)
@@ -127,6 +127,8 @@ Physical AI is AI that perceives the real world and acts in it through a body. H
 3. Run `node --test tests/`. The schema test checks every entry.
 4. If the robot needs a new Elbow & Knee mapping, add a function to `POSE_CONTROLLERS` in `app/index.html` and name it in `poseMapping`. Only `"stretch"` exists so far.
 5. Add a test block for the robot in `tests/robot-profiles.test.mjs`.
+
+In Finger mode and in `"stretch"` mapping, each of the 4 `gaitJoints` swings ±25° around its `neutral` value, so pick `neutral` as the centre of the motion you want.
 
 ## FAQ
 

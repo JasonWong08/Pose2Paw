@@ -4425,6 +4425,10 @@
     }
 
     const MODEL_QUERY_TIMEOUT_MS = 1000;
+    /** True while a USB/BLE connect is detecting the robot and sending its init commands: joint sends wait. */
+    let serialInitPending = false;
+    /** Bumped on each USB/BLE connect, so a slower earlier connect's init stops. */
+    let serialInitGen = 0;
     /** USB/BLE only: send `?`, read MODEL from the serial buffer. null if no known reply. */
     async function detectRobotProfile() {
       if (!transport.isConnected()) return null;
@@ -4464,28 +4468,35 @@
         });
       };
       (async () => {
-        if (serial) {
-          let id = null;
-          try {
-            id = await detectRobotProfile();
-          } catch (e) {
-            addConsoleMessage("Robot query failed: " + (e.message || e), "warn");
+        const gen = serial ? ++serialInitGen : 0;
+        if (serial) serialInitPending = true;
+        try {
+          if (serial) {
+            let id = null;
+            try {
+              id = await detectRobotProfile();
+            } catch (e) {
+              addConsoleMessage("Robot query failed: " + (e.message || e), "warn");
+            }
+            if (gen !== serialInitGen) return; // a newer connect took over
+            if (id) setRobotProfile(id, { source: "detected" });
+            else addConsoleMessage("Robot not detected; using " + activeProfile().label + " (Robot menu)", "warn");
           }
-          if (id) setRobotProfile(id, { source: "detected" });
-          else addConsoleMessage("Robot not detected; using " + activeProfile().label + " (Robot menu)", "warn");
-        }
-        const cmds = activeProfile().initCmds.map((c) => ({
-          command: encodeCommand(c.token, c.params),
-          token: c.token,
-          label: c.label,
-        }));
-        for (const item of cmds) {
-          try {
-            const via = await sendOne(item);
-            addConsoleMessage("Sent " + item.label + " → " + via, "good");
-          } catch (e) {
-            addConsoleMessage(item.label + " failed: " + (e.message || e), "warn");
+          const cmds = activeProfile().initCmds.map((c) => ({
+            command: encodeCommand(c.token, c.params),
+            token: c.token,
+            label: c.label,
+          }));
+          for (const item of cmds) {
+            try {
+              const via = await sendOne(item);
+              addConsoleMessage("Sent " + item.label + " → " + via, "good");
+            } catch (e) {
+              addConsoleMessage(item.label + " failed: " + (e.message || e), "warn");
+            }
           }
+        } finally {
+          if (serial && gen === serialInitGen) serialInitPending = false;
         }
       })();
     }
@@ -4576,8 +4587,9 @@
       const q = getCmdQueue(queueKey);
       q.latestAngles = values.slice();
       q.robotIds = robotIds;
-      if (q.busy) {
-        // One move is in flight. Keep only this latest target for the next send.
+      if (q.busy || serialInitPending) {
+        // A move is in flight, or the robot is still being set up on connect.
+        // Keep only this latest target for the next send.
         if (updateHud) statControlEl.textContent = "a=[" + values.join(",") + "] (latest)";
         return { a: values, sent: false, queued: true };
       }
