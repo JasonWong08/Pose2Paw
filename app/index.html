@@ -4475,7 +4475,7 @@
     function estimateJointMoveMs(fromAngles, toAngles) {
       let maxDiff = 0;
       for (let i = 0; i < toAngles.length; i++) {
-        const prev = fromAngles ? fromAngles[i] : B_BASE[i];
+        const prev = fromAngles ? fromAngles[i] : activeProfile().neutral[i];
         maxDiff = Math.max(maxDiff, Math.abs(toAngles[i] - prev));
       }
       const steps = Math.round(maxDiff / JOINT_TRANSFORM_SPEED);
@@ -4508,11 +4508,7 @@
       q.lastSentAngles = angles;
       q.busy = true;
 
-      const params = [];
-      for (let i = 0; i < 4; i++) {
-        params.push(ROBOT_JOINT_IDS[i], angles[i]);
-      }
-      const command = encodeCommand("I", params);
+      const command = encodeCommand("I", jointPairs(activeProfile(), angles));
       scheduleSurprisePhoto();
       const ids = q.robotIds == null ? null : q.robotIds;
       sendRobotCommand(command, {
@@ -4539,6 +4535,26 @@
         if (q.held || !q.latestAngles) return;
         flushCommandQueue(queueKey, q.robotIds);
       }, waitMs);
+    }
+
+    /** Push the latest target (activeProfile().jointIds order) and send when idle. */
+    function queueJointValues(values, { queueKey, robotIds, updateHud }) {
+      if (!connectedRobotsOrdered().length) {
+        if (updateHud) {
+          statControlEl.textContent = t("notConnected") + " a=[" + values.join(",") + "]";
+        }
+        return { a: values, sent: false };
+      }
+      const q = getCmdQueue(queueKey);
+      q.latestAngles = values.slice();
+      q.robotIds = robotIds;
+      if (q.busy) {
+        // One move is in flight. Keep only this latest target for the next send.
+        if (updateHud) statControlEl.textContent = "a=[" + values.join(",") + "] (latest)";
+        return { a: values, sent: false, queued: true };
+      }
+      flushCommandQueue(queueKey, robotIds);
+      return { a: values, sent: true };
     }
 
     /**
@@ -4624,26 +4640,8 @@
         return null;
       }
 
-      if (!connectedRobotsOrdered().length) {
-        if (updateHud) {
-          statControlEl.textContent =
-            t("notConnected") + " a=[" + angles.join(",") + "]";
-        }
-        return { a: angles, sent: false };
-      }
-
-      q.latestAngles = angles.slice();
-      q.robotIds = robotIds;
-      if (q.busy) {
-        if (updateHud) {
-          // One move is in flight. Keep only this latest target for the next send.
-          statControlEl.textContent =
-            "a=[" + angles.join(",") + "] (latest)";
-        }
-        return { a: angles, sent: false, queued: true };
-      }
-      flushCommandQueue(queueKey, robotIds);
-      return { a: angles, sent: true };
+      const values = gaitValues(activeProfile(), angles.map((v, i) => v - B_BASE[i]));
+      return queueJointValues(values, { queueKey, robotIds, updateHud });
     }
 
     // ——— Serial transport (adapted from PetoiWebCoding ComposerTransport) ———
