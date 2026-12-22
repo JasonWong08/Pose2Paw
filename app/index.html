@@ -64,6 +64,7 @@
       color: #fff;
       box-shadow: 0 0 0 1px #3fb950, 0 1px 2px rgba(0, 0, 0, 0.45);
     }
+    .mode-dial-btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .mode-dial-btn:focus-visible {
       outline: 2px solid #58a6ff;
       outline-offset: 1px;
@@ -76,6 +77,22 @@
       flex-shrink: 1;
       min-width: 0;
       max-width: 100%;
+    }
+    .robot-profile {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.85rem;
+      color: #e6edf3;
+      margin-top: 0.1rem;
+    }
+    .robot-profile select {
+      font: inherit;
+      padding: 0.35rem 0.5rem;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      background: #21262d;
+      color: #e6edf3;
     }
     #btnHelp,
     #btnResetCalib {
@@ -1333,6 +1350,10 @@
         <button type="button" class="mode-dial-btn" id="modeEye" role="radio" aria-checked="false" data-i18n="modeEye">Body Follow</button>
       </div>
       <div class="bar-actions">
+        <label class="robot-profile">
+          <span data-i18n="robotLabel">Robot</span>
+          <select id="robotProfileSelect"></select>
+        </label>
         <button type="button" id="btnHelp" data-i18n="helpBtn" data-i18n-title="helpTitle">❓ Help</button>
         <button type="button" id="btnResetCalib" data-i18n="reset" data-i18n-title="resetTitle">Reset</button>
         <button
@@ -1584,6 +1605,7 @@
       en: {
         appTitle: "Camera · Elbow & Knee Tracking",
         trackModeAria: "Tracking mode",
+        robotLabel: "Robot",
         modeElbow: "Elbow & Knee Tracking",
         modeFinger: "Finger Tracking",
         modeEye: "Body Follow",
@@ -1791,6 +1813,7 @@
       zh: {
         appTitle: "摄像头 · 手肘与膝盖追踪",
         trackModeAria: "追踪模式",
+        robotLabel: "机器人",
         modeElbow: "肘膝追踪",
         modeFinger: "手指追踪",
         modeEye: "身体跟随",
@@ -2102,6 +2125,43 @@
     const JOINT_ACK_OBSERVE_MS = 1500;
     /** Skip send when every joint |Δa| vs last sent is below this (degrees). */
     const ANGLE_SEND_MIN_DELTA = 3;
+    const ROBOT_PROFILE_STORAGE_KEY = "camWalkingGame.robotProfile";
+    let robotProfileId = (() => {
+      let saved = null;
+      try {
+        saved = localStorage.getItem(ROBOT_PROFILE_STORAGE_KEY);
+      } catch {
+        /* ignore */
+      }
+      return saved && ROBOT_PROFILES[saved] ? saved : "quaddle";
+    })();
+    function activeProfile() {
+      return ROBOT_PROFILES[robotProfileId];
+    }
+    /** source: "menu" | "detected" */
+    function setRobotProfile(id, { source = "menu" } = {}) {
+      if (!ROBOT_PROFILES[id]) return;
+      const changed = id !== robotProfileId;
+      robotProfileId = id;
+      try {
+        localStorage.setItem(ROBOT_PROFILE_STORAGE_KEY, id);
+      } catch {
+        /* ignore */
+      }
+      const sel = document.getElementById("robotProfileSelect");
+      if (sel) sel.value = id;
+      if (changed) {
+        playerStates.clear();
+        clearAllCmdQueues();
+        lastControlSnapshot = null;
+        if (!activeProfile().bodyFollow && trackMode === "eye") setTrackMode("elbow");
+      }
+      applyTrackModeChrome();
+      addConsoleMessage(
+        "Robot: " + activeProfile().label + (source === "detected" ? " (detected)" : ""),
+        "good"
+      );
+    }
     /** Auto-reconnect after unexpected WebSocket close (exponential backoff). */
     const WS_RECONNECT_BASE_MS = 1000;
     const WS_RECONNECT_MAX_MS = 15000;
@@ -7767,6 +7827,8 @@
         btn.classList.toggle("active", on);
         btn.setAttribute("aria-checked", on ? "true" : "false");
       }
+      const eyeBtn = document.getElementById("modeEye");
+      if (eyeBtn) eyeBtn.disabled = !activeProfile().bodyFollow;
       document.title = t(trackModeTitleKey());
       refreshEyeWalkButton();
       setI18nText(
@@ -7938,6 +8000,17 @@
       } finally {
         if (btn) btn.disabled = false;
       }
+    }
+    {
+      const sel = document.getElementById("robotProfileSelect");
+      for (const p of Object.values(ROBOT_PROFILES)) {
+        const opt = document.createElement("option");
+        opt.value = p.id;
+        opt.textContent = p.label;
+        sel.append(opt);
+      }
+      sel.value = robotProfileId;
+      sel.addEventListener("change", () => setRobotProfile(sel.value));
     }
     document.getElementById("modeElbow").addEventListener("click", () => {
       setTrackMode("elbow");
