@@ -8,6 +8,11 @@ import {
   jointPairs,
   encodeCommand,
   profileIdFromReply,
+  neckAngles,
+  shoulderAngle,
+  elbowAngle,
+  spineAngle,
+  imitationValues,
 } from "../app/robot-profiles.js";
 
 const Q = ROBOT_PROFILES.quaddle;
@@ -30,7 +35,7 @@ test("every profile is self-consistent", () => {
     for (const id of p.gaitJoints) assert.ok(p.jointIds.includes(id), `${p.id}: gait joint ${id} in jointIds`);
     assert.ok(p.models.length > 0, `${p.id}: models`);
     // Keep in step with POSE_CONTROLLERS in app/index.html.
-    assert.ok(["stretch"].includes(p.poseMapping), `${p.id}: poseMapping`);
+    assert.ok(["stretch", "imitation"].includes(p.poseMapping), `${p.id}: poseMapping`);
     if (p.poseMapping === "imitation") assert.ok(p.imitation, `${p.id}: imitation constants`);
     assert.equal(typeof p.bodyFollow, "boolean", `${p.id}: bodyFollow`);
     assert.deepEqual(clampToProfile(p, p.neutral), p.neutral, `${p.id}: neutral within limits`);
@@ -71,4 +76,75 @@ test("profileIdFromReply ignores a line that has not ended yet", () => {
   assert.equal(profileIdFromReply("Quaddle"), null);
   assert.equal(profileIdFromReply("noise\r\nQuaddle"), null);
   assert.equal(profileIdFromReply("Quaddle\r"), "quaddle");
+});
+
+const P = (x, y) => [x, y, 0];
+const NQ = ROBOT_PROFILES.nybbleQ;
+// Pose A: square shoulders, arms straight down, nose 1 unit above shoulder mid (camera pixels, y down).
+const A = {
+  ls: P(1, 0), rs: P(-1, 0), lh: P(1, 3), rh: P(-1, 3),
+  le: P(1, 1.5), re: P(-1, 1.5), lw: P(1, 3), rw: P(-1, 3), nose: P(0, -1),
+};
+const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} ≉ ${b}`);
+
+test("neck: upright head gives pan 0, tilt -30", () => {
+  const n = neckAngles(A.ls, A.rs, A.nose);
+  near(n.neckH, 0);
+  near(n.neckV, -30);
+});
+
+test("neck: nose toward the left shoulder gives positive pan", () => {
+  near(neckAngles(A.ls, A.rs, P(0.5, -1)).neckH, 26.56505117707799);
+});
+
+test("shoulder: arm down = 60, arm horizontal = -30", () => {
+  near(shoulderAngle(A.ls, A.lh, A.le), 60);
+  near(shoulderAngle(A.ls, A.lh, P(2.5, 0)), -30);
+});
+
+test("elbow: straight arm = 105", () => {
+  near(elbowAngle(A.ls, A.le, A.lw), 105);
+});
+
+test("spine: level shoulders = 0; right shoulder raised 24° = +6", () => {
+  near(spineAngle(A.ls, A.rs, A.lh, A.rh), 0);
+  near(spineAngle(A.ls, P(-1, -0.890457), A.lh, A.rh), 6, 1e-3);
+});
+
+test("Nybble Q pose A round-trips through encodeCommand as the firmware reads it", () => {
+  const n = neckAngles(A.ls, A.rs, A.nose);
+  const ang = {
+    neckH: n.neckH,
+    neckV: n.neckV,
+    shoulderL: shoulderAngle(A.ls, A.lh, A.le),
+    shoulderR: shoulderAngle(A.rs, A.rh, A.re),
+    elbowL: elbowAngle(A.ls, A.le, A.lw),
+    elbowR: elbowAngle(A.rs, A.re, A.rw),
+    spine: spineAngle(A.ls, A.rs, A.lh, A.rh),
+  };
+  const values = clampToProfile(NQ, imitationValues(NQ, ang));
+  // Knees 105 clamp to Nybble Q's 80; head tilt -45 + -30 = -75 (at its limit).
+  assert.deepEqual(decodeI(encodeCommand("I", jointPairs(NQ, values))),
+    [0, 0, 1, -75, 8, 60, 9, 60, 10, -45, 11, -45, 12, 80, 13, 80, 14, -30, 15, -30]);
+});
+
+test("Nybble Q spine twist moves the back legs in opposite directions", () => {
+  const zero = { neckH: 0, neckV: 0, shoulderL: 0, shoulderR: 0, elbowL: 0, elbowR: 0 };
+  // order: [0,1,8,9,10,11,12,13,14,15]
+  assert.deepEqual(clampToProfile(NQ, imitationValues(NQ, { ...zero, spine: 6 })),
+    [0, -45, 0, 0, -39, -51, 0, 0, -33, -27]);
+});
+
+test("Nybble Q clamp respects int8 where the firmware limit is wider", () => {
+  assert.deepEqual(clampToProfile(NQ, [0, 0, -200, -200, 200, 200, 0, 0, 0, 0]),
+    [0, 0, -125, -125, 125, 125, 0, 0, 0, 0]);
+});
+
+test("Nybble Q finger deltas move the front legs from balance; the rest hold", () => {
+  // [L-index→8, R-index→9, R-middle→13, L-middle→12]
+  assert.deepEqual(gaitValues(NQ, [10, -10, 5, -5]), [0, 0, 40, 20, -30, -30, 25, 35, -30, -30]);
+});
+
+test("profileIdFromReply finds Nybble Q", () => {
+  assert.equal(profileIdFromReply("noise\r\nNybble Q\r\nB01_261206\r\n"), "nybbleQ");
 });

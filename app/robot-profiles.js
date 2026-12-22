@@ -19,6 +19,23 @@ export const ROBOT_PROFILES = {
     ],
     bodyFollow: true,
   },
+  nybbleQ: {
+    id: "nybbleQ",
+    label: "Nybble Q",
+    models: ["Nybble Q"],
+    // OpenCatEsp32-Quadruped-Robot, NYBBLE build.
+    jointIds: [0, 1, 8, 9, 10, 11, 12, 13, 14, 15],
+    neutral: [0, 0, 30, 30, -30, -30, 30, 30, -30, -30], // balance, InstinctNybbleESP.h
+    limits: [ // angleLimit[], src/OpenCat.h Nybble branch
+      [-120, 120], [-75, 35], [-200, 80], [-200, 80], [-80, 200],
+      [-80, 200], [-80, 80], [-80, 80], [-80, 80], [-80, 80],
+    ],
+    gaitJoints: [8, 9, 13, 12], // finger: index → shoulders, middle → front knees (signs unverified)
+    poseMapping: "imitation",
+    imitation: { headTiltOffset: -45, backShoulder: -45, backKneeBase: -30, backKneeSpineDiv: 2 }, // control.py, Nybble
+    initCmds: [], // z / g are toggles on this firmware: send nothing
+    bodyFollow: false,
+  },
 };
 
 /** Clamp to the profile's limits and to ±125 (inside int8 for binary `I`), then round. */
@@ -80,4 +97,71 @@ export function profileIdFromReply(text) {
     }
   }
   return null;
+}
+
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+const norm = (a) => Math.hypot(a[0], a[1], a[2]);
+
+/** control.py _vec_angle: degrees between a and b (0 if either is zero-length). */
+export function vecAngleDeg(a, b) {
+  const n = norm(a) * norm(b);
+  if (!n) return 0;
+  return (Math.acos(Math.max(-1, Math.min(1, dot(a, b) / n))) * 180) / Math.PI;
+}
+
+/** control.py _get_neck_angle → { neckH, neckV }. */
+export function neckAngles(ls, rs, nose) {
+  const mid = [(ls[0] + rs[0]) / 2, (ls[1] + rs[1]) / 2, (ls[2] + rs[2]) / 2];
+  const midNose = sub(nose, mid);
+  const leftMid = sub(mid, ls);
+  const planeNormal = cross(leftMid, midNose);
+  const frontDir = cross(planeNormal, leftMid);
+  const pan = vecAngleDeg(frontDir, midNose);
+  const axis = dot(cross(midNose, frontDir), planeNormal) > 0 ? -1 : 1;
+  const tiltRad = (vecAngleDeg(midNose, leftMid) * Math.PI) / 180;
+  const sl = norm(leftMid);
+  const tilt = sl ? (norm(midNose) * Math.sin(tiltRad) - (sl * 2) / 3) / (sl / 3) : 0;
+  return { neckH: axis * pan, neckV: (Math.atan(tilt) * 180) / Math.PI - 75 };
+}
+
+/** control_cat shoulder: 60 − angle(hip−shoulder, elbow−shoulder). */
+export function shoulderAngle(shoulder, hip, elbow) {
+  return 60 - vecAngleDeg(sub(hip, shoulder), sub(elbow, shoulder));
+}
+
+/** control_cat elbow: angle(shoulder−elbow, wrist−elbow) − 75. */
+export function elbowAngle(shoulder, elbow, wrist) {
+  return vecAngleDeg(sub(shoulder, elbow), sub(wrist, elbow)) - 75;
+}
+
+/** control_cat spine: shoulder-line vs hip-line angle / 4, signed by which side is longer. */
+export function spineAngle(ls, rs, lh, rh) {
+  const s = vecAngleDeg(sub(rs, ls), sub(rh, lh)) / 4;
+  return s * Math.sign(norm(sub(rs, rh)) - norm(sub(ls, lh)));
+}
+
+/**
+ * control_loop, generic over profile.imitation constants.
+ * Output order is [0,1,8,9,10,11,12,13,14,15]: the profile's jointIds must use that order.
+ */
+export function imitationValues(profile, a) {
+  const c = profile.imitation;
+  return [
+    a.neckH,
+    c.headTiltOffset + a.neckV,
+    a.shoulderL, // 8 sFL
+    a.shoulderR, // 9 sFR
+    c.backShoulder + a.spine, // 10 sBR
+    c.backShoulder - a.spine, // 11 sBL
+    a.elbowL, // 12 kFL
+    a.elbowR, // 13 kFR
+    c.backKneeBase - a.spine / c.backKneeSpineDiv, // 14 kBR
+    c.backKneeBase + a.spine / c.backKneeSpineDiv, // 15 kBL
+  ];
 }
