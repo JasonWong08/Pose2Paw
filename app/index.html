@@ -4644,6 +4644,20 @@
       return queueJointValues(values, { queueKey, robotIds, updateHud });
     }
 
+    /** Elbow & Knee mode controllers, keyed by profile.poseMapping. */
+    const POSE_CONTROLLERS = {
+      stretch({ pitches, st, ctl }) {
+        if (
+          !st.calibLocked &&
+          (st.readyGate.phase === READY_PHASE.READY_FLASH ||
+            st.readyGate.phase === READY_PHASE.CONTROLLING)
+        ) {
+          lockStretchCalibration(st, pitches);
+        }
+        return updateGaitControl(pitches, ctl);
+      },
+    };
+
     // ——— Serial transport (adapted from PetoiWebCoding ComposerTransport) ———
     function isLikelyBluetoothSerialPortInfo(portInfo) {
       if (!portInfo || typeof portInfo !== "object") return false;
@@ -6010,15 +6024,6 @@
           const pitchSrc = bodyFrame ? "3D" : "2D";
 
           if (isController) {
-            // At READY: lock stretch pose — elbow avg → a_min, knee avg → a_max
-            if (
-              !st.calibLocked &&
-              (st.readyGate.phase === READY_PHASE.READY_FLASH ||
-                st.readyGate.phase === READY_PHASE.CONTROLLING)
-            ) {
-              lockStretchCalibration(st, pitches);
-            }
-
             // Each controller is independent — one person's illegal / not-ready
             // must not block the other person's robot commands.
             // Must be CONTROLLING and currently legal (no send during illegal wait).
@@ -6040,7 +6045,7 @@
               controlLayout.mode === "sync" ? null : asg.robotIds.slice();
 
             if (!st.angleFilters) st.angleFilters = createAngleFilters();
-            updateGaitControl(pitches, {
+            const ctl = {
               allowSend: allowSend && queueKey !== "__none__",
               trackers: st.trackers,
               angleFilters: st.angleFilters,
@@ -6050,7 +6055,8 @@
               readyPhase: st.readyGate.phase,
               statusHint,
               updateHud: pi === 0 || (asg && asg.column === 0),
-            });
+            };
+            POSE_CONTROLLERS[activeProfile().poseMapping]({ pts, pitches, st, ctl });
           }
 
           const role = !asg
