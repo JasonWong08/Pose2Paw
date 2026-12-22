@@ -757,11 +757,17 @@ git commit -m "Add Nybble Q profile and OpenCat-Imitation math"
 - [ ] Gyro balance: check whether the firmware's balance adjustment fights the `I` stream (`reaction.h:1074` subtracts `currentAdjust`). If it does, that's a separate decision (gyro off on connect).
 - [ ] The motion is smooth with the Quaddle timing constants (`JOINT_TRANSFORM_*`).
 - [ ] Wi-Fi works with the menu set to Nybble Q.
+- [ ] Handedness (review of PR B): your left arm should move the robot's left front leg (j8, knee j12). Head pan (j0) and torso twist (j10/11/14/15) signs are the reverse of OpenCat-Imitation, which flips the frame. Check all four directions.
+- [ ] First frame after READY: the arms-up ready pose sends the front shoulders to about −120 in one move. Check that this is acceptable.
+- [ ] Joints never seen (face or wrists out of frame) hold the balance posture, except the back shoulders at −45 (OpenCat-Imitation's constant).
 
 ## Known gaps (not fixed in this plan)
 
 - The angle chart and the debug HUD line (`:6057-6060`) still show Quaddle's 4 joints. The chart gets no samples in imitation mode.
-- OpenCat-Imitation's "mirror" option is not ported (it was `False` there).
+- Handedness differs from OpenCat-Imitation. It flips the camera frame (`cv2.flip` in `imitation.py`) before pose estimation, so there the user's right arm drives the robot's left leg (robot facing the user, like a mirror). This app follows its own rule (person and robot face the same way, as for Quaddle and Finger mode): the user's left drives the robot's left, and head pan and torso twist signs are the reverse of the original. Switching to the mirror behaviour is a small change in `updateImitationPoseControl` (swap the L/R landmarks and negate x). Decision pending hardware check.
+- The ready flow (knees in frame, arms up for the countdown) is Quaddle's, reused for Nybble Q.
+- Nybble Q's knee limits (±80) are narrower than classic Nybble's, so a straight arm (105) clamps to 80.
+- The `· imitation` status text is English only.
 - The tail (joint 2) is not driven.
 - Head tracking is OpenCat-Imitation's nose-only estimate, kept as is (Kai, 2026-12-21). Pan reacts to a head turn or a sideways tilt alike. Nod reacts to nose height relative to shoulder width, so shrugging or leaning also moves it. Using the eye and ear landmarks was considered and deferred.
 - `imitationValues` assumes the joint order `[0,1,8,9,10,11,12,13,14,15]`. A Bittle X imitation profile would use the same order. Its constants would come from the Bittle branch of `control.py`, which has not been checked on Bittle X.

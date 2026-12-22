@@ -128,6 +128,28 @@ test("Nybble Q pose A round-trips through encodeCommand as the firmware reads it
     [0, 0, 1, -75, 8, 60, 9, 60, 10, -45, 11, -45, 12, 80, 13, 80, 14, -30, 15, -30]);
 });
 
+test("Nybble Q handedness: the person's left arm drives the robot's left shoulder (j8)", () => {
+  // Unmirrored camera, person facing it: their left shoulder is at larger image x (A.ls).
+  // Unlike OpenCat-Imitation, which flips the frame first, the app maps same-side to same-side.
+  assert.equal(shoulderAngle(A.ls, A.lh, P(2.5, 0)), -30); // left arm raised sideways
+  const ang = {
+    neckH: 0, neckV: 0, elbowL: 0, elbowR: 0, spine: 0,
+    shoulderL: shoulderAngle(A.ls, A.lh, P(2.5, 0)),
+    shoulderR: shoulderAngle(A.rs, A.rh, A.re),
+  };
+  const v = imitationValues(NQ, ang);
+  assert.equal(Math.round(v[NQ.jointIds.indexOf(8)]), -30);
+  assert.equal(Math.round(v[NQ.jointIds.indexOf(9)]), 60);
+});
+
+test("imitation math stays finite on degenerate landmarks", () => {
+  const same = P(0, 0);
+  const n = neckAngles(same, same, same);
+  for (const x of [n.neckH, n.neckV, shoulderAngle(same, same, same), elbowAngle(same, same, same),
+    spineAngle(same, same, same, same)]) assert.ok(Number.isFinite(x), String(x));
+  assert.ok(Number.isFinite(neckAngles(A.ls, A.rs, P(0, 0)).neckV)); // nose on the shoulder line
+});
+
 test("Nybble Q spine twist moves the back legs in opposite directions", () => {
   const zero = { neckH: 0, neckV: 0, shoulderL: 0, shoulderR: 0, elbowL: 0, elbowR: 0 };
   // order: [0,1,8,9,10,11,12,13,14,15]

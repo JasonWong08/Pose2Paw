@@ -4718,8 +4718,18 @@
       const lw = p(POSE.LEFT_WRIST), rw = p(POSE.RIGHT_WRIST);
       const lh = p(POSE.LEFT_HIP), rh = p(POSE.RIGHT_HIP);
       if (!st.imitation) {
+        // Start from the profile's neutral (balance) for joints whose landmarks are never seen.
+        const n = activeProfile().neutral;
         st.imitation = {
-          raw: Object.fromEntries(IMITATION_KEYS.map((k) => [k, 0])),
+          raw: {
+            neckH: n[0],
+            neckV: n[1] - activeProfile().imitation.headTiltOffset,
+            shoulderL: n[2],
+            shoulderR: n[3],
+            elbowL: n[6],
+            elbowR: n[7],
+            spine: 0,
+          },
           filters: Object.fromEntries(
             IMITATION_KEYS.map((k) => [
               k,
