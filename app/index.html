@@ -4701,6 +4701,7 @@
       }
 
       const values = gaitValues(activeProfile(), angles.map((v, i) => v - B_BASE[i]));
+      lastControlSnapshot.a = values; // debug HUD prints these per profile joint
       return queueJointValues(values, { queueKey, robotIds, updateHud });
     }
 

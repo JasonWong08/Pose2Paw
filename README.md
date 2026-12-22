@@ -125,7 +125,7 @@ Physical AI is AI that perceives the real world and acts in it through a body. H
 
 2. Use the firmware's exact `MODEL` string in `models`, from its `OpenCat.h`. The app sends `?` on USB and Bluetooth connect and picks the profile from the reply. Over Wi-Fi, pick it in the Robot menu.
 3. Run `node --test tests/`. The schema test checks every entry.
-4. If the robot needs a new Elbow & Knee mapping, add a function to `POSE_CONTROLLERS` in `app/index.html` and name it in `poseMapping`. `"stretch"` (Quaddle) and `"imitation"` (Nybble Q) exist so far.
+4. If the robot needs a new Elbow & Knee mapping, add a function to `POSE_CONTROLLERS` in `app/index.html` and name it in `poseMapping`. `"stretch"` (Quaddle) and `"imitation"` (Nybble Q) exist so far. `"imitation"` needs `jointIds` to be exactly `[0, 1, 8, 9, 10, 11, 12, 13, 14, 15]`, and its arm and neck offsets (60, 75) are Nybble's and are written into `app/robot-profiles.js`. A robot with other joints or offsets (Bittle X, for example) needs its own mapping or more `imitation` constants.
 5. Add a test block for the robot in `tests/robot-profiles.test.mjs`.
 
 In Finger mode and in `"stretch"` mapping, each of the 4 `gaitJoints` swings ±25° around its `neutral` value, so pick `neutral` as the centre of the motion you want.

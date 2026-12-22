@@ -36,7 +36,11 @@ test("every profile is self-consistent", () => {
     assert.ok(p.models.length > 0, `${p.id}: models`);
     // Keep in step with POSE_CONTROLLERS in app/index.html.
     assert.ok(["stretch", "imitation"].includes(p.poseMapping), `${p.id}: poseMapping`);
-    if (p.poseMapping === "imitation") assert.ok(p.imitation, `${p.id}: imitation constants`);
+    if (p.poseMapping === "imitation") {
+      assert.ok(p.imitation, `${p.id}: imitation constants`);
+      // imitationValues() and the neutral seed in updateImitationPoseControl() use this order.
+      assert.deepEqual(p.jointIds, [0, 1, 8, 9, 10, 11, 12, 13, 14, 15], `${p.id}: imitation joint order`);
+    }
     assert.equal(typeof p.bodyFollow, "boolean", `${p.id}: bodyFollow`);
     assert.deepEqual(clampToProfile(p, p.neutral), p.neutral, `${p.id}: neutral within limits`);
   }
