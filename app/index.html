@@ -1598,6 +1598,12 @@
       jointPairs,
       encodeCommand,
       profileIdFromReply,
+      neckAngles,
+      shoulderAngle,
+      elbowAngle,
+      spineAngle,
+      imitationValues,
+      clampToProfile,
     } from "./robot-profiles.js";
 
     const LANG_STORAGE_KEY = "camWalkingGame.lang";
@@ -4697,6 +4703,53 @@
       return queueJointValues(values, { queueKey, robotIds, updateHud });
     }
 
+    const IMITATION_KEYS = ["neckH", "neckV", "shoulderL", "shoulderR", "elbowL", "elbowR", "spine"];
+
+    /** OpenCat-Imitation. Each angle keeps its last value while its landmarks are hidden. */
+    function updateImitationPoseControl(pts, st, ctl) {
+      const p = (idx) => {
+        const q = pts[idx];
+        return q && q.vis >= VIS_MIN ? [q.x, q.y, 0] : null;
+      };
+      const nose = p(POSE.NOSE);
+      const ls = p(POSE.LEFT_SHOULDER), rs = p(POSE.RIGHT_SHOULDER);
+      const le = p(POSE.LEFT_ELBOW), re = p(POSE.RIGHT_ELBOW);
+      const lw = p(POSE.LEFT_WRIST), rw = p(POSE.RIGHT_WRIST);
+      const lh = p(POSE.LEFT_HIP), rh = p(POSE.RIGHT_HIP);
+      if (!st.imitation) {
+        st.imitation = {
+          raw: Object.fromEntries(IMITATION_KEYS.map((k) => [k, 0])),
+          filters: Object.fromEntries(
+            IMITATION_KEYS.map((k) => [
+              k,
+              new OneEuroFilter(ANG_FILTER_MINCUTOFF, ANG_FILTER_BETA, ANG_FILTER_DCUTOFF),
+            ])
+          ),
+        };
+      }
+      const r = st.imitation.raw;
+      if (nose && ls && rs) Object.assign(r, neckAngles(ls, rs, nose));
+      if (ls && lh && le) r.shoulderL = shoulderAngle(ls, lh, le);
+      if (rs && rh && re) r.shoulderR = shoulderAngle(rs, rh, re);
+      if (ls && le && lw) r.elbowL = elbowAngle(ls, le, lw);
+      if (rs && re && rw) r.elbowR = elbowAngle(rs, re, rw);
+      if (ls && rs && lh && rh) r.spine = spineAngle(ls, rs, lh, rh);
+      const f = {};
+      for (const k of IMITATION_KEYS) f[k] = st.imitation.filters[k].filter(r[k], ctl.now);
+      const profile = activeProfile();
+      const values = clampToProfile(profile, imitationValues(profile, f));
+      lastControlSnapshot = { phase: ctl.allowSend ? "control" : "gated", a: values, queueKey: ctl.queueKey };
+      const q = getCmdQueue(ctl.queueKey);
+      if (!ctl.allowSend) {
+        holdCmdQueue(q);
+        if (ctl.updateHud) statControlEl.textContent = ctl.statusHint || t("waitReady");
+        return null;
+      }
+      q.held = false;
+      if (ctl.updateHud) statCalibEl.textContent = profile.label + " · imitation";
+      return queueJointValues(values, ctl);
+    }
+
     /** Elbow & Knee mode controllers, keyed by profile.poseMapping. */
     const POSE_CONTROLLERS = {
       stretch({ pitches, st, ctl }) {
@@ -4708,6 +4761,9 @@
           lockStretchCalibration(st, pitches);
         }
         return updateGaitControl(pitches, ctl);
+      },
+      imitation({ pts, st, ctl }) {
+        return updateImitationPoseControl(pts, st, ctl);
       },
     };
 
