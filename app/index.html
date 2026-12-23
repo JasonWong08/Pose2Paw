@@ -2161,6 +2161,14 @@
         "Robot: " + activeProfile().label + (source === "detected" ? " (detected)" : ""),
         "good"
       );
+      if (changed && source === "menu") {
+        // Already connected: the new robot's init commands (Quaddle: z1, gb) would otherwise wait for a reconnect.
+        if (typeof transport !== "undefined" && transport && transport.isConnected()) {
+          sendConnectInitCmds({ serial: true, detect: false });
+        } else if (typeof petoiPool !== "undefined" && petoiPool) {
+          for (const ip of petoiPool.list()) sendConnectInitCmds({ ip });
+        }
+      }
     }
     /** Auto-reconnect after unexpected WebSocket close (exponential backoff). */
     const WS_RECONNECT_BASE_MS = 1000;
@@ -4430,15 +4438,19 @@
     /** Bumped on each USB/BLE connect, so a slower earlier connect's init stops. */
     let serialInitGen = 0;
     /** USB/BLE only: send `?`, read MODEL from the serial buffer. null if no known reply. */
-    async function detectRobotProfile() {
+    async function detectRobotProfile(gen) {
       if (!transport.isConnected()) return null;
       const from = transport.serialBuffer.length;
-      await transport.send("?", { addNewline: true, logConsole: false, logSerial: false });
-      const start = Date.now();
-      while (Date.now() - start < MODEL_QUERY_TIMEOUT_MS) {
-        const id = profileIdFromReply(transport.serialBuffer.slice(from));
-        if (id) return id;
-        await new Promise((r) => setTimeout(r, 20));
+      // Ask twice: the board may still be booting when the port opens. A late first reply still counts.
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await transport.send("?", { addNewline: true, logConsole: false, logSerial: false });
+        const start = Date.now();
+        while (Date.now() - start < MODEL_QUERY_TIMEOUT_MS) {
+          if (gen !== serialInitGen || !transport.isConnected()) return null;
+          const id = profileIdFromReply(transport.serialBuffer.slice(from));
+          if (id) return id;
+          await new Promise((r) => setTimeout(r, 20));
+        }
       }
       return null;
     }
@@ -4448,7 +4460,7 @@
      * commands (Quaddle: `z1` then `gb`, IMU balance off). USB/BLE detect the
      * robot with `?` first.
      */
-    function sendConnectInitCmds({ ip = null, serial = false } = {}) {
+    function sendConnectInitCmds({ ip = null, serial = false, detect = serial } = {}) {
       const timeoutMs = Math.max(CMD_ACK_TIMEOUT_MS, 800);
       const sendOne = (item) => {
         if (serial) {
@@ -4471,10 +4483,10 @@
         const gen = serial ? ++serialInitGen : 0;
         if (serial) serialInitPending = true;
         try {
-          if (serial) {
+          if (detect) {
             let id = null;
             try {
-              id = await detectRobotProfile();
+              id = await detectRobotProfile(gen);
             } catch (e) {
               addConsoleMessage("Robot query failed: " + (e.message || e), "warn");
             }
@@ -4488,6 +4500,7 @@
             label: c.label,
           }));
           for (const item of cmds) {
+            if (serial && gen !== serialInitGen) return; // a newer connect took over
             try {
               const via = await sendOne(item);
               addConsoleMessage("Sent " + item.label + " → " + via, "good");
@@ -4529,7 +4542,7 @@
     function flushCommandQueue(queueKey, robotIds) {
       const q = getCmdQueue(queueKey);
       if (robotIds !== undefined) q.robotIds = robotIds;
-      if (q.busy || q.held || !q.latestAngles) return;
+      if (q.busy || q.held || !q.latestAngles || serialInitPending) return;
       if (!connectedRobotsOrdered().length) {
         statControlEl.textContent =
           t("notConnected") + " a=[" + q.latestAngles.join(",") + "]";
