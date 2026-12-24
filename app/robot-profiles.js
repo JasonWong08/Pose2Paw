@@ -33,7 +33,9 @@ export const ROBOT_PROFILES = {
     gaitJoints: [8, 9, 13, 12], // finger: index → shoulders, middle → front knees (signs unverified)
     poseMapping: "imitation",
     imitation: { headTiltOffset: -45, backShoulder: -45, backKneeBase: -30, backKneeSpineDiv: 2 }, // control.py, Nybble
-    initCmds: [], // z / g are toggles on this firmware: send nothing
+    // gb turns the IMU reactions off (pushed → wkF/bkF, knocked → knock); a bare g would toggle.
+    // No z: it toggles random mind, which is off by default.
+    initCmds: [{ token: "g", params: ["b"], label: "gb" }],
     bodyFollow: false,
   },
 };
@@ -81,6 +83,26 @@ export function encodeCommand(token, params) {
     return "bytes:" + JSON.stringify(byteArray);
   }
   return params.length > 0 ? `${token}${params.join(" ")}` : token;
+}
+
+/**
+ * Bytes of one binary `I` frame → `I` frames of at most maxLen bytes, pairs split evenly.
+ * Over BLE each frame then fits one write: the ESP32 runs a command once 10 ms pass
+ * without a new write (bleUart.h readBle), so a 22-byte frame sent as 20 + 2 can be cut.
+ * Anything else comes back unchanged as [bytes].
+ */
+export function splitIFrame(bytes, maxLen) {
+  const isI = bytes.length > 2 && bytes[0] === 73 && bytes[bytes.length - 1] === 126; // 'I' … '~'
+  if (!isI || bytes.length <= maxLen) return [bytes];
+  const nPairs = (bytes.length - 2) / 2;
+  const frames = Math.ceil(nPairs / Math.floor((maxLen - 2) / 2));
+  const perFrame = Math.ceil(nPairs / frames);
+  const out = [];
+  for (let p = 0; p < nPairs; p += perFrame) {
+    const pairs = bytes.slice(1 + 2 * p, 1 + 2 * Math.min(p + perFrame, nPairs));
+    out.push(Uint8Array.of(73, ...pairs, 126));
+  }
+  return out;
 }
 
 /**

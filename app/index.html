@@ -1597,6 +1597,7 @@
       gaitValues,
       jointPairs,
       encodeCommand,
+      splitIFrame,
       profileIdFromReply,
       neckAngles,
       shoulderAngle,
@@ -4894,15 +4895,18 @@
           write(data) {
             const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
             const run = queue.catch(() => {}).then(async () => {
-              for (let offset = 0; offset < bytes.length; offset += BLE_WRITE_CHUNK) {
-                const chunk = bytes.slice(offset, offset + BLE_WRITE_CHUNK);
-                if (
-                  rx.properties.writeWithoutResponse &&
-                  typeof rx.writeValueWithoutResponse === "function"
-                ) {
-                  await rx.writeValueWithoutResponse(chunk);
-                } else {
-                  await rx.writeValue(chunk);
+              // A long I frame goes out as whole short I frames, one write each (see splitIFrame).
+              for (const frame of splitIFrame(bytes, BLE_WRITE_CHUNK)) {
+                for (let offset = 0; offset < frame.length; offset += BLE_WRITE_CHUNK) {
+                  const chunk = frame.slice(offset, offset + BLE_WRITE_CHUNK);
+                  if (
+                    rx.properties.writeWithoutResponse &&
+                    typeof rx.writeValueWithoutResponse === "function"
+                  ) {
+                    await rx.writeValueWithoutResponse(chunk);
+                  } else {
+                    await rx.writeValue(chunk);
+                  }
                 }
               }
             });

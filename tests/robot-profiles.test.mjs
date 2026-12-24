@@ -7,6 +7,7 @@ import {
   gaitValues,
   jointPairs,
   encodeCommand,
+  splitIFrame,
   profileIdFromReply,
   neckAngles,
   shoulderAngle,
@@ -173,4 +174,28 @@ test("Nybble Q finger deltas move the front legs from balance; the rest hold", (
 
 test("profileIdFromReply finds Nybble Q", () => {
   assert.equal(profileIdFromReply("noise\r\nNybble Q\r\nB01_261206\r\n"), "nybbleQ");
+});
+
+const bytesOf = (command) => new Uint8Array(JSON.parse(command.slice("bytes:".length)));
+const asCommand = (bytes) => "bytes:" + JSON.stringify(Array.from(bytes));
+
+test("Nybble Q turns gyro balance off on connect (gb sets it; it is not a toggle)", () => {
+  assert.deepEqual(NQ.initCmds.map((c) => encodeCommand(c.token, c.params)), ["gb"]);
+});
+
+test("splitIFrame: a 22-byte Nybble Q frame becomes frames of at most 20 bytes, every joint kept", () => {
+  const command = encodeCommand("I", jointPairs(NQ, [10, -20, 60, 60, -45, -45, 80, 80, -30, -125]));
+  const whole = bytesOf(command);
+  assert.equal(whole.length, 22);
+  const frames = splitIFrame(whole, 20);
+  assert.equal(frames.length, 2);
+  for (const f of frames) assert.ok(f.length <= 20, `frame is ${f.length} bytes`);
+  assert.deepEqual(frames.flatMap((f) => decodeI(asCommand(f))), decodeI(command));
+});
+
+test("splitIFrame leaves short frames and text commands alone", () => {
+  const quaddle = bytesOf(encodeCommand("I", jointPairs(Q, gaitValues(Q, [0, 0, 0, 0]))));
+  assert.deepEqual(splitIFrame(quaddle, 20), [quaddle]);
+  const text = new TextEncoder().encode("gb\n");
+  assert.deepEqual(splitIFrame(text, 20), [text]);
 });
