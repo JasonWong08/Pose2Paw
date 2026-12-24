@@ -99,7 +99,9 @@
     }
     #btnHelp,
     #btnResetCalib,
-    #btnStand {
+    #btnStand,
+    #btnMirror,
+    #btnHeadTail {
       font: inherit;
       font-size: 0.85rem;
       font-weight: 500;
@@ -114,7 +116,9 @@
     }
     #btnHelp:hover,
     #btnResetCalib:hover,
-    #btnStand:hover { background: #30363d; }
+    #btnStand:hover,
+    #btnMirror:hover,
+    #btnHeadTail:hover { background: #30363d; }
     .ip-block {
       display: flex;
       flex-direction: column;
@@ -1352,10 +1356,10 @@
   <div class="app">
     <header class="top-bar">
       <div class="mode-dial" id="trackModeDial" role="radiogroup" data-i18n-aria="trackModeAria">
-        <button type="button" class="mode-dial-btn" id="modeElbow" role="radio" aria-checked="false" data-i18n="modeElbow">Elbow &amp; Knee Tracking</button>
-        <button type="button" class="mode-dial-btn" id="modeUpper" hidden role="radio" aria-checked="false" data-i18n="modeUpper">Upper Body Tracking</button>
         <button type="button" class="mode-dial-btn active" id="modeFinger" role="radio" aria-checked="true" data-i18n="modeFinger">Finger Tracking</button>
         <button type="button" class="mode-dial-btn" id="modeFingerStep" role="radio" aria-checked="false" data-i18n="modeFingerStep">Finger Step</button>
+        <button type="button" class="mode-dial-btn" id="modeElbow" role="radio" aria-checked="false" data-i18n="modeElbow">Elbow &amp; Knee Tracking</button>
+        <button type="button" class="mode-dial-btn" id="modeUpper" hidden role="radio" aria-checked="false" data-i18n="modeUpper">Upper Body Tracking</button>
         <button type="button" class="mode-dial-btn" id="modeEye" role="radio" aria-checked="false" data-i18n="modeEye">Body Follow</button>
       </div>
       <div class="bar-actions">
