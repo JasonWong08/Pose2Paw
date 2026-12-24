@@ -9,6 +9,8 @@ const load = (lang) => JSON.parse(fs.readFileSync(new URL(`${lang}.json`, dir), 
 const en = load("en");
 const placeholders = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 const tagNames = (s) => new Set([...s.matchAll(/<\/?([a-zA-Z0-9]+)/g)].map((m) => m[1].toLowerCase()));
+// Shipped on main before this test existed (2 lines vs English's 3); kept as is.
+const LINE_COUNT_EXCEPTIONS = new Set(["zh.handsIllegal"]);
 const SAFE_INLINE = ["b", "strong", "i", "em", "br", "code", "kbd"];
 const VOID = new Set(["br", "img", "hr", "input", "wbr"]);
 const balanced = (s) => {
@@ -23,13 +25,15 @@ const balanced = (s) => {
 
 for (const f of files) {
   const lang = f.replace(".json", "");
-  test(`${lang}.json: same keys as en, nothing empty, placeholders kept, HTML tags only from English (or safe inline) and closed`, () => {
+  test(`${lang}.json: same keys as en, nothing empty, placeholders and line breaks kept, HTML tags only from English (or safe inline) and closed`, () => {
     const tb = load(lang);
     assert.deepEqual(Object.keys(tb).sort(), Object.keys(en).sort());
     for (const [k, v] of Object.entries(tb)) {
       assert.equal(typeof v, "string", `${lang}.${k}`);
       assert.ok(v.trim().length > 0, `${lang}.${k} is empty`);
       assert.deepEqual(placeholders(v), placeholders(en[k]), `${lang}.${k} placeholders`);
+      if (!LINE_COUNT_EXCEPTIONS.has(`${lang}.${k}`))
+        assert.equal(v.split("\n").length, en[k].split("\n").length, `${lang}.${k} line count`);
       // Translations may use fewer tags than English, but only tag types English uses, and closed.
       const allowed = new Set([...tagNames(en[k]), ...SAFE_INLINE]);
       for (const n of tagNames(v)) assert.ok(allowed.has(n), `${lang}.${k}: <${n}> not in English`);
