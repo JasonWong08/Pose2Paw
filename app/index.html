@@ -1163,6 +1163,10 @@
       margin: 0 0 0.75rem;
       font-size: 1rem;
     }
+    .wifi-dialog .wifi-link {
+      font: inherit; padding: 0; border: 0; background: none; cursor: pointer;
+      color: #0969da; text-decoration: underline; text-align: left;
+    }
     .wifi-dialog .wifi-desc {
       margin: 0 0 0.75rem;
       font-size: 0.85rem;
@@ -1397,7 +1401,7 @@
             placeholder="Robot IP"
             spellcheck="false"
             autocomplete="off"
-            title="Robot IP — type and Quick Connect; supports multiple devices"
+            title="Robot IP — type and Wi-Fi Connect; supports multiple devices"
           />
           <div id="connectedIpLabel" class="connected-ip-label">Not connected</div>
           <div
@@ -1407,7 +1411,7 @@
             data-empty="None"
           ></div>
         </div>
-        <button type="button" id="quickConnectBtn" data-i18n="quickConnect">Quick Connect</button>
+        <button type="button" id="quickConnectBtn" data-i18n="quickConnect">Wi-Fi Connect</button>
         <select id="langSelect" aria-label="Language">
           <option value="en" lang="en">English</option>
           <option value="zh" lang="zh-CN">中文</option>
@@ -1577,11 +1581,9 @@
     </form>
   </div>
   <div class="wifi-dialog" id="wifiDialog" role="dialog" aria-labelledby="wifiDialogTitle">
-    <h3 id="wifiDialogTitle" data-i18n="wifiTitle">WiFi Connect</h3>
-    <p class="wifi-desc" data-i18n="wifiDesc">
-      Know the IP? Connect directly.
-      Or use serial to query IP / join WiFi with SSID and password.
-    </p>
+    <h3 id="wifiDialogTitle" data-i18n="wifiTitle">Wi-Fi Connect</h3>
+    <p class="wifi-desc" data-i18n="wifiDesc">Know the IP? Connect directly.</p>
+    <p class="wifi-desc"><button type="button" class="wifi-link" id="wifiOpenSerial" data-i18n="wifiOpenSerial">Or use serial to query IP / join WiFi with SSID and password. →</button></p>
 
     <div class="wifi-section">
       <div class="wifi-label-row">
@@ -5235,11 +5237,11 @@
           return;
         }
         if (transport.isConnected()) {
-          addConsoleMessage("Quick Connect: serial active, querying IP (w)…");
+          addConsoleMessage("Wi-Fi Connect: serial active, querying IP (w)…");
           const ip = await transport.queryWifiIp(3500);
           if (ip) {
             setDeviceIp(ip, { connectWs: true, log: false });
-            addConsoleMessage("Quick Connect OK (serial): " + ip, "good");
+            addConsoleMessage("Wi-Fi Connect OK (serial): " + ip, "good");
             refreshConnectedUi();
           } else {
             addConsoleMessage("No IP from serial — open WiFi dialog", "warn");
@@ -5257,7 +5259,7 @@
         }
 
         if (candidates.length) {
-          addConsoleMessage("Quick Connect: connecting WiFi device(s)…");
+          addConsoleMessage("Wi-Fi Connect: connecting WiFi device(s)…");
           let anyOk = false;
           for (const ip of candidates) {
             try {
@@ -5272,10 +5274,10 @@
           return;
         }
 
-        addConsoleMessage("Quick Connect: no serial / no IP — open WiFi dialog", "warn");
+        addConsoleMessage("Wi-Fi Connect: no serial / no IP — open Wi-Fi dialog", "warn");
         showWifiDialog();
       } catch (e) {
-        addConsoleMessage("Quick Connect failed: " + (e.message || e), "error");
+        addConsoleMessage("Wi-Fi Connect failed: " + (e.message || e), "error");
         showWifiDialog();
       } finally {
         quickConnectBtn.disabled = false;
@@ -8465,6 +8467,14 @@
       }
     });
     document.getElementById("wifiCancel").addEventListener("click", hideWifiDialog);
+    // "Or use serial…": open the side panel at the Serial Monitor so the user can plug in USB and click 🔌 Connect.
+    document.getElementById("wifiOpenSerial").addEventListener("click", () => {
+      hideWifiDialog();
+      if (!windowsToggle.closest(".main").classList.contains("windows-open")) windowsToggle.click();
+      serialContainer.scrollIntoView({ block: "nearest" });
+      const btn = document.getElementById("openSerialBtn");
+      if (btn && btn.offsetParent !== null) btn.focus();
+    });
     wifiOverlay.addEventListener("click", hideWifiDialog);
     document.getElementById("wifiConnectIp").addEventListener("click", connectWifiFromDialog);
     wifiDialogIp.addEventListener("keydown", (e) => {
@@ -8514,7 +8524,7 @@
       (navigator.bluetooth && typeof navigator.bluetooth.requestDevice === "function") ||
       navigator.serial
     ) {
-      addConsoleMessage("Ready. Use Bluetooth, Quick Connect, or Connect Serial Port.", "good");
+      addConsoleMessage("Ready. Use Bluetooth, Wi-Fi Connect, or the Serial Monitor's 🔌 Connect.", "good");
     }
     const savedIps = loadSavedIps();
     if (savedIps.length) {
