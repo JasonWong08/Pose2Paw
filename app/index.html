@@ -2124,6 +2124,10 @@
     ).href;
     const CDN_POSE_MODEL =
       "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+    /** Upper Body uses the heavy model, the original's default (imitation.py --model heavy). Fetched by the browser. */
+    const CDN_POSE_MODEL_HEAVY =
+      "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task";
+    let poseModelHeavy = false;
     const MP_MODEL_CACHE = "camWalkingGame.mediapipe.model.v1";
     const USE_CACHED_MODEL_KEY = "camWalkingGame.useCachedPoseModel";
     let poseModelObjectUrl = null;
@@ -4622,7 +4626,7 @@
 
       const angles = q.latestAngles.slice();
       q.latestAngles = null;
-      if (anglesWithinSendDeadband(angles, q.lastSentAngles)) {
+      if (!q.skipDeadband && anglesWithinSendDeadband(angles, q.lastSentAngles)) {
         statControlEl.textContent = "a=[" + angles.join(",") + "]";
         return;
       }
@@ -4661,7 +4665,7 @@
     }
 
     /** Push the latest target (activeProfile().jointIds order) and send when idle. */
-    function queueJointValues(values, { queueKey, robotIds, updateHud }) {
+    function queueJointValues(values, { queueKey, robotIds, updateHud, skipDeadband = false }) {
       if (!connectedRobotsOrdered().length) {
         if (updateHud) {
           statControlEl.textContent = t("notConnected") + " a=[" + values.join(",") + "]";
@@ -4671,6 +4675,7 @@
       const q = getCmdQueue(queueKey);
       q.latestAngles = values.slice();
       q.robotIds = robotIds;
+      q.skipDeadband = skipDeadband;
       if (q.busy || serialInitPending) {
         // A move is in flight, or the robot is still being set up on connect.
         // Keep only this latest target for the next send.
@@ -4825,7 +4830,8 @@
       const vec = IMITATION_KEYS.map((k) => a[k]);
       if (!changedEnough(st.imitation.lastSentVec, vec, c.sendNorm)) return null; // control_loop gate
       st.imitation.lastSentVec = vec;
-      return queueJointValues(values, ctl);
+      // control.py's own two gates are enough: skip the queue's per-joint 3° deadband.
+      return queueJointValues(values, { ...ctl, skipDeadband: true });
     }
 
     /** Robots that have done the Upper Body sit-up (prepare) and have not stood up since. */
@@ -5768,7 +5774,9 @@
       return {
         x: frame.videoX + lm.x * frame.videoW,
         y: frame.videoY + lm.y * frame.videoH,
-        z: (lm.z ?? 0) * frame.videoW, // MediaPipe z is on x's scale (Upper Body 3D math)
+        // Raw model z, not scaled to pixels: the original scales only x and y to the image
+        // (blazepose_utils.py denormalize_landmarks), so its z is tiny next to x and y.
+        z: lm.z ?? 0,
         vis: lm.visibility ?? lm.presence ?? 1,
       };
     }
@@ -8026,15 +8034,26 @@
         const vision = await FilesetResolver.forVisionTasks(WASM_URL);
         loadStatusEl.dataset.i18nKey = "loadingPose";
         loadStatusEl.textContent = t("loadingPose");
-        const modelPath = await resolvePoseModelPath();
-        try {
-          poseLandmarker = await createPoseLandmarker(vision, "GPU", modelPath);
-        } catch (gpuErr) {
-          console.warn("GPU delegate failed, falling back to CPU", gpuErr);
-          loadStatusEl.dataset.i18nKey = "loadingCpu";
-          loadStatusEl.textContent = t("loadingCpu");
-          poseLandmarker = await createPoseLandmarker(vision, "CPU", modelPath);
+        const makePose = async (modelPath) => {
+          try {
+            return await createPoseLandmarker(vision, "GPU", modelPath);
+          } catch (gpuErr) {
+            console.warn("GPU delegate failed, falling back to CPU", gpuErr);
+            loadStatusEl.dataset.i18nKey = "loadingCpu";
+            loadStatusEl.textContent = t("loadingCpu");
+            return await createPoseLandmarker(vision, "CPU", modelPath);
+          }
+        };
+        poseModelHeavy = false;
+        if (trackMode === "upper") {
+          try {
+            poseLandmarker = await makePose(CDN_POSE_MODEL_HEAVY);
+            poseModelHeavy = true;
+          } catch (e) {
+            addConsoleMessage("Heavy pose model unavailable (" + (e.message || e) + "); using lite", "warn");
+          }
         }
+        if (!poseLandmarker) poseLandmarker = await makePose(await resolvePoseModelPath());
         loadStatusEl.dataset.i18nKey = "loadingHand";
         loadStatusEl.textContent = t("loadingHand");
         await initHand(vision);
@@ -8044,7 +8063,7 @@
         refreshCameraButton();
         refreshModelSourceButtons();
         addConsoleMessage(
-          "Pose model ready (" + (poseModelSource === "cache" ? "CDN cache" : "local bundle") + ")",
+          "Pose model ready (" + (poseModelHeavy ? "heavy, CDN" : poseModelSource === "cache" ? "CDN cache" : "local bundle") + ")",
           "good"
         );
       } catch (e) {
@@ -8192,7 +8211,9 @@
         showBodyFollowHint(null); // do not leave a stale banner over the next mode
       }
       if (trackMode === "upper") unseatRobots(); // stand up out of the Upper Body sitting pose
+      const swapModel = (trackMode === "upper") !== (next === "upper"); // heavy model in Upper Body only
       trackMode = next;
+      if (swapModel) initPose();
       playerStates.clear();
       personTracks = [];
       nextTrackId = 1;
