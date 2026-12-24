@@ -112,6 +112,8 @@ Physical AI is AI that perceives the real world and acts in it through a body. H
 
 **Does it need internet?** No. The pose model and MediaPipe are bundled.
 
+**Which languages does the app support?** English, 中文, Français, Español, 日本語 and 한국어. Pick one from the menu at the top right; on the first visit the app follows your browser's language. The French, Spanish, Japanese and Korean texts are drafts, so corrections are welcome as pull requests to `app/i18n/<lang>.json`.
+
 **Is this physical AI?** It's an entry-level physical AI demo: AI computer vision perceives a person, and a physical robot acts on it in real time. The robot doesn't plan on its own; you are the controller.
 
 **How do you teach a robot new movements without writing code?** Move your own body. Each elbow or knee drives one of Quaddle's legs, so you invent a movement by doing it, and the robot copies it as you go.
