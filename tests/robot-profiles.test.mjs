@@ -278,18 +278,20 @@ const BT = ROBOT_PROFILES.bittle;
 const BX = ROBOT_PROFILES.bittleX;
 
 test("Quaddle keeps its modes; the Nybble and Bittle families have both Finger modes (Upper Body hidden)", () => {
-  assert.deepEqual(Q.modes, ["elbow", "finger", "fingerStep", "eye"]);
+  assert.deepEqual(Q.modes, ["elbow", "finger", "eye"]); // Finger Step not tested on Quaddle
   assert.deepEqual(NQ.modes, ["finger", "fingerStep"]);
   assert.deepEqual(NC.modes, ["finger", "fingerStep"]);
   assert.deepEqual(BT.modes, ["finger", "fingerStep"]);
   assert.deepEqual(BX.modes, ["finger", "fingerStep"]);
 });
 
-test("fingerStep is a track mode, offered wherever finger is", () => {
+test("fingerStep is a track mode, offered wherever finger is except Quaddle (not tested there)", () => {
   assert.ok(TRACK_MODES.includes("fingerStep"));
   for (const p of Object.values(ROBOT_PROFILES)) {
-    assert.equal(p.modes.includes("fingerStep"), p.modes.includes("finger"), p.id);
+    const expected = p.id === "quaddle" ? false : p.modes.includes("finger");
+    assert.equal(p.modes.includes("fingerStep"), expected, p.id);
   }
+  assert.equal(fallbackMode(ROBOT_PROFILES.quaddle, "fingerStep"), "finger"); // switching to Quaddle in Finger Step
 });
 
 test("isFingerMode: finger and fingerStep only", () => {

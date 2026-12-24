@@ -38,7 +38,7 @@ export const ROBOT_PROFILES = {
     limits: null,
     gaitJoints: [2, 3, 4, 5],
     gaitSigns: [1, 1, 1, 1],
-    modes: ["elbow", "finger", "fingerStep", "eye"], // fingerStep lift direction on Quaddle: unverified
+    modes: ["elbow", "finger", "eye"], // no fingerStep: not tested on Quaddle (lift direction unverified)
     // Finger mode lifts: straight → neutral, full bend → neutral + 25° (per leg, gaitSigns +1).
     fingerLift: [{ 2: 30 }, { 3: 30 }, { 4: 50 }, { 5: 50 }],
     standCmd: { token: "k", params: ["up"], label: "kup" }, // standing pose; kup on Quaddle firmware: unverified

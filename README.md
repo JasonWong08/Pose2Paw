@@ -21,7 +21,7 @@ A hands-on physical AI demo for classrooms, makerspaces and exhibitions, by [Pet
 |---|---|---|---|
 | Elbow & Knee Tracking | ✓ | — | — |
 | Finger Tracking | ✓ legs | ✓ legs, head (left/right + up/down), tail on Nybble Q | ✓ legs, head (left/right only) |
-| Finger Step | ✓ legs (unverified) | ✓ legs, head (left/right + up/down), tail on Nybble Q | ✓ legs, head (left/right only) |
+| Finger Step | — (not tested) | ✓ legs, head (left/right + up/down), tail on Nybble Q | ✓ legs, head (left/right only) |
 | Body Follow | ✓ | — | — |
 | Upper Body Tracking | — | hidden for now | — |
 
@@ -77,7 +77,7 @@ Each hand drives the legs on its own side. Bend and straighten your fingers in r
 - Press **🪞 Mirror** to switch mirroring off: the head and tail then turn the same way you do instead of like your reflection. The setting is kept after a reload.
 - Nybble Q's head and tail settings are first guesses. If they move the wrong way or too little, see Troubleshooting.
 
-### Finger Step (Quaddle, Nybble, Nybble Q, Bittle, Bittle X)
+### Finger Step (Nybble, Nybble Q, Bittle, Bittle X)
 
 **Finger Step** on the mode dial uses the same hands, but each leg is either up or down. Bend a finger down (past about 40% of its range, for 3 frames) and its leg lifts forward to a high step; straighten it (below about 35%) and the leg lands. In between, the leg stays as it is.
 
