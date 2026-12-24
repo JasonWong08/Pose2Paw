@@ -65,7 +65,7 @@ export const ROBOT_PROFILES = {
     standCmd: { token: "k", params: ["up"], label: "kup" }, // standing pose (Instinct*.h `up`)
     imitation: NYBBLE_IMITATION,
     // Finger mode: the head (joints 0, 1) follows the player's head (headFollowAngles). Gains and signs unverified.
-    fingerHead: { panGain: 60, tiltGain: 120, panSign: 1, tiltSign: 1, visMin: 0.5 },
+    fingerHead: { panGain: 60, rollGain: 1, tiltGain: 120, panSign: 1, tiltSign: 1, visMin: 0.5 },
     // gb turns the IMU reactions off (pushed → wkF/bkF, knocked → knock); a bare g would toggle.
     // No z: it toggles random mind, which is off by default.
     initCmds: [{ token: "g", params: ["b"], label: "gb" }],
@@ -298,16 +298,22 @@ export function sitUpFrames(profile) {
 }
 
 /**
- * Finger mode head follow. Pan: where the nose sits between the ears (−1 at one ear, +1 at the other) × panGain.
- * Tilt: nose height below the ear line, in ear distances, minus tiltBase (captured at READY) × tiltGain.
- * Points are {x, y} in any one pixel space. Returns null when a point is missing.
+ * Finger mode head follow, measured in the frame of the ear line (left-to-right on the image):
+ * - pan: where the nose sits along the ear line (−1 at one ear, +1 at the other) × panGain, plus
+ *   the ear line's tilt (head toward a shoulder; Nybble has no roll joint) minus rollBase, × rollGain;
+ * - tilt: nose distance below the ear line, in ear distances, minus tiltBase, × tiltGain.
+ * tiltBase and rollBase are captured at READY. Points are {x, y} in one pixel space; null if one is missing.
  */
-export function headFollowAngles(cfg, nose, lEar, rEar, tiltBase = 0) {
+export function headFollowAngles(cfg, nose, lEar, rEar, tiltBase = 0, rollBase = 0) {
   if (!nose || !lEar || !rEar) return null;
-  const midX = (lEar.x + rEar.x) / 2, midY = (lEar.y + rEar.y) / 2;
-  const d = Math.hypot(lEar.x - rEar.x, lEar.y - rEar.y);
+  const [a, b] = lEar.x <= rEar.x ? [lEar, rEar] : [rEar, lEar];
+  const d = Math.hypot(b.x - a.x, b.y - a.y);
   if (!d) return null;
-  const r = (nose.x - midX) / (d / 2);
-  const rawTilt = (nose.y - midY) / d;
-  return { pan: cfg.panSign * r * cfg.panGain, tilt: cfg.tiltSign * (rawTilt - tiltBase) * cfg.tiltGain, rawTilt };
+  const ux = (b.x - a.x) / d, uy = (b.y - a.y) / d;
+  const nx = nose.x - (a.x + b.x) / 2, ny = nose.y - (a.y + b.y) / 2;
+  const r = (nx * ux + ny * uy) / (d / 2);
+  const rawTilt = (-nx * uy + ny * ux) / d;
+  const rawRoll = (Math.atan2(uy, ux) * 180) / Math.PI;
+  const pan = cfg.panSign * (r * cfg.panGain + (rawRoll - rollBase) * cfg.rollGain);
+  return { pan, tilt: cfg.tiltSign * (rawTilt - tiltBase) * cfg.tiltGain, rawTilt, rawRoll };
 }

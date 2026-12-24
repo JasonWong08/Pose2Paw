@@ -369,3 +369,18 @@ test("finger I command carries head pan/tilt on joints 0 and 1 (round trip throu
   assert.deepEqual(pairs.slice(0, 4), [0, 25, 1, -12]);
   assert.deepEqual(pairs.slice(4), [8, 40, 9, 20, 10, -25, 11, -35, 12, 30, 13, 30, 14, -30, 15, -30]);
 });
+
+test("headFollowAngles: ear line tilted 20° (head toward a shoulder) adds rollGain × 20° of pan", () => {
+  const a = (20 * Math.PI) / 180;
+  const l = { x: 150 - 50 * Math.cos(a), y: 200 - 50 * Math.sin(a) };
+  const r = { x: 150 + 50 * Math.cos(a), y: 200 + 50 * Math.sin(a) };
+  // nose on the perpendicular through the ear midpoint: no turn, only the tilt
+  const nose = { x: 150 - 30 * Math.sin(a), y: 200 + 30 * Math.cos(a) };
+  const h = headFollowAngles(HC, nose, l, r, 0.3, 0);
+  assert.ok(Math.abs(h.rawRoll - 20) < 1e-9, `rawRoll ${h.rawRoll}`);
+  assert.ok(Math.abs(h.pan - HC.panSign * HC.rollGain * 20) < 1e-6, `pan ${h.pan}`);
+  // same ear line, with the READY baseline at 20° → no pan
+  assert.ok(Math.abs(headFollowAngles(HC, nose, l, r, 0.3, 20).pan) < 1e-6);
+  // ear labels swapped → same roll (measured left-to-right on the image)
+  assert.ok(Math.abs(headFollowAngles(HC, nose, r, l, 0.3, 0).rawRoll - 20) < 1e-9);
+});

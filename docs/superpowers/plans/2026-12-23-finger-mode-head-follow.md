@@ -80,3 +80,7 @@
 
 - [ ] README Finger mode: head follow on Nybble Q; Upper Body hidden.
 - [ ] Kai tests on Nybble Q: turn left/right, look up/down, and fingers still drive legs. Tune gains/signs.
+
+## Addendum (2026-12-23, after the first hardware test)
+
+Turning and nodding worked. Kai asked that tilting the head toward a shoulder also move the robot's head (option 2: Nybble has no roll joint, so the ear-line tilt adds to pan, `rollGain` 1 → 1° of pan per 1° of tilt, baseline at READY). Pan and tilt are now measured in the ear line's frame, so a tilted head doesn't leak into the turn or the nod.

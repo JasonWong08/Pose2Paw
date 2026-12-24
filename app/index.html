@@ -4070,6 +4070,7 @@
       if (!st) return;
       st.calibLocked = false;
       st.headTiltBase = null; // finger head follow: re-level at the next READY
+      st.headRollBase = null;
       st.headLast = null;
       if (st.headFilters) st.headFilters.forEach((f) => f.reset());
       if (st.trackers) st.trackers.forEach((tr) => tr.reset());
@@ -5881,10 +5882,11 @@
       const h = fingerHeadPts && now - fingerHeadPts.t < FINGER_HEAD_STALE_MS ? fingerHeadPts : null;
       const ready = st.readyGate.phase === READY_PHASE.READY_FLASH || st.readyGate.phase === READY_PHASE.CONTROLLING;
       if (h && ready) {
-        let raw = headFollowAngles(hc, h.nose, h.lEar, h.rEar, st.headTiltBase ?? 0);
+        let raw = headFollowAngles(hc, h.nose, h.lEar, h.rEar, st.headTiltBase ?? 0, st.headRollBase ?? 0);
         if (raw && st.headTiltBase == null) {
           st.headTiltBase = raw.rawTilt; // the player's natural pose = level
-          raw = headFollowAngles(hc, h.nose, h.lEar, h.rEar, st.headTiltBase);
+          st.headRollBase = raw.rawRoll;
+          raw = headFollowAngles(hc, h.nose, h.lEar, h.rEar, st.headTiltBase, st.headRollBase);
         }
         if (raw) {
           if (!st.headFilters) st.headFilters = [new OneEuroFilter(1.0, 0.05), new OneEuroFilter(1.0, 0.05)];
