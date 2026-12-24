@@ -27,9 +27,9 @@ test("helpSectionKeys: Finger modes add head / tail / Mirror only where the robo
   assert.deepEqual(helpSectionKeys("fingerStep", bare(P.nybbleQ)), [
     ...C, "helpModeFingerStepHtml", "helpFingerHeadPanTiltHtml", "helpFingerTailHtml", "helpHeadTailToggleHtml", "helpMirrorHtml",
   ]);
-  // Classic Nybble: pan + tilt head, no tail.
+  // Classic Nybble: same head and tail as Nybble Q.
   assert.deepEqual(helpSectionKeys("finger", bare(P.nybble)), [
-    ...C, "helpModeFingerHtml", "helpFingerHeadWaitHtml", "helpFingerHeadPanTiltHtml", "helpHeadTailToggleHtml", "helpMirrorHtml",
+    ...C, "helpModeFingerHtml", "helpFingerHeadWaitHtml", "helpFingerHeadPanTiltHtml", "helpFingerTailHtml", "helpHeadTailToggleHtml", "helpMirrorHtml",
   ]);
   // Bittle / Bittle X: pan only.
   assert.deepEqual(helpSectionKeys("fingerStep", bare(P.bittle)), [...C, "helpModeFingerStepHtml", "helpFingerHeadPanHtml", "helpHeadTailToggleHtml", "helpMirrorHtml"]);
