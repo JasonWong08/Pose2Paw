@@ -2,14 +2,23 @@
  * UI strings: one JSON file per language in ./i18n/. English is the fallback for any missing key.
  * Only English and the chosen language are fetched; each file is fetched once.
  */
-export const SUPPORTED_LANGS = ["en", "zh", "fr", "es", "ja", "ko"];
-export const HTML_LANG = { en: "en", zh: "zh-CN", fr: "fr", es: "es", ja: "ja", ko: "ko" };
+export const SUPPORTED_LANGS = ["en", "zh", "zh-Hant", "fr", "es", "ja", "ko"];
+export const HTML_LANG = { en: "en", zh: "zh-CN", "zh-Hant": "zh-Hant", fr: "fr", es: "es", ja: "ja", ko: "ko" };
 
-/** Saved choice if supported, else the first supported browser language (by its primary subtag), else English. */
+/** Chinese tags that mean Traditional script: zh-Hant(-*), or a Taiwan / Hong Kong / Macau region without zh-Hans. */
+function isTraditionalChinese(parts) {
+  if (parts.includes("hant")) return true;
+  if (parts.includes("hans")) return false;
+  return parts.some((p) => p === "tw" || p === "hk" || p === "mo");
+}
+
+/** Saved choice if supported, else the first supported browser language (by its primary subtag; Chinese split by script), else English. */
 export function pickLang(saved, navigatorLangs) {
   if (SUPPORTED_LANGS.includes(saved)) return saved;
   for (const tag of navigatorLangs || []) {
-    const primary = String(tag).toLowerCase().split("-")[0];
+    const parts = String(tag).toLowerCase().split("-");
+    const primary = parts[0];
+    if (primary === "zh") return isTraditionalChinese(parts.slice(1)) ? "zh-Hant" : "zh";
     if (SUPPORTED_LANGS.includes(primary)) return primary;
   }
   return "en";

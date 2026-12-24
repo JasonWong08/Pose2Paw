@@ -46,10 +46,19 @@ test("pickLang: saved choice, then browser languages, then English", () => {
   assert.equal(pickLang("ja", ["ko-KR"]), "ja");
   assert.equal(pickLang("xx", ["ko-KR", "en"]), "ko");
   assert.equal(pickLang(null, ["pt-BR"]), "en");
-  assert.equal(pickLang(null, ["zh-TW"]), "zh");
   assert.equal(pickLang(null, ["fr-CA", "en"]), "fr");
   assert.equal(pickLang(null, []), "en");
   assert.equal(pickLang(null, undefined), "en");
+});
+
+test("pickLang: Traditional Chinese tags pick zh-Hant, the rest of Chinese picks zh", () => {
+  for (const t of ["zh-TW", "zh-HK", "zh-MO", "zh-Hant", "zh-Hant-TW", "zh-Hant-HK", "ZH-tw"])
+    assert.equal(pickLang(null, [t]), "zh-Hant", t);
+  for (const t of ["zh", "zh-CN", "zh-SG", "zh-Hans", "zh-Hans-CN", "zh-Hans-HK"])
+    assert.equal(pickLang(null, [t]), "zh", t);
+  assert.equal(pickLang("zh-Hant", ["zh-CN"]), "zh-Hant");
+  assert.equal(pickLang("zh", ["zh-TW"]), "zh");
+  assert.equal(pickLang(null, ["pt-BR", "zh-TW", "en"]), "zh-Hant");
 });
 
 test("format replaces every {name}, leaves unknown ones", () => {
