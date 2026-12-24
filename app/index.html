@@ -1606,6 +1606,7 @@
       imitationValues,
       clampToProfile,
     } from "./robot-profiles.js";
+    import { BLE_OPTIONAL_SERVICES, JDY23_UART, openBleUart } from "./ble-uart.js";
 
     const LANG_STORAGE_KEY = "camWalkingGame.lang";
     const I18N = {
@@ -2345,10 +2346,6 @@
     const PERSON_CONFIRM_MS = 450;
     const SERIAL_ROBOT_ID = "serial";
     const BLE_ROBOT_ID = "ble";
-    /** Nordic UART, same link as PetoiWebCoding BLE. */
-    const BLE_UART_SERVICE = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
-    const BLE_UART_RX = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
-    const BLE_UART_TX = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
     const BLE_WRITE_CHUNK = 20;
 
     let poseLandmarker = null;
@@ -4946,7 +4943,7 @@
       }
 
       /**
-       * Nordic UART. requestDevice() must already have run in the click handler.
+       * Nordic UART or JDY-23 (NyBoard). requestDevice() must already have run in the click handler.
        * Drops USB and Wi-Fi so pose commands stay on this quicker link.
        */
       async attachBle(device) {
@@ -4955,9 +4952,7 @@
         let server;
         try {
           server = await device.gatt.connect();
-          const service = await server.getPrimaryService(BLE_UART_SERVICE);
-          const rx = await service.getCharacteristic(BLE_UART_RX);
-          const tx = await service.getCharacteristic(BLE_UART_TX);
+          const { rx, tx } = await openBleUart(server); // Nordic UART, or the NyBoard's JDY-23
           this.bleDecoder = new TextDecoder();
           const onNotify = (event) => {
             const value = event && event.target ? event.target.value : null;
@@ -5245,8 +5240,9 @@
       let device;
       try {
         device = await navigator.bluetooth.requestDevice({
-          filters: names.map((namePrefix) => ({ namePrefix })),
-          optionalServices: [BLE_UART_SERVICE],
+          // "Petoi" also matches the NyBoard dongle's "PetoiBLE-xxxx"; the service filter catches renamed dongles.
+          filters: [...names.map((namePrefix) => ({ namePrefix })), { services: [JDY23_UART.service] }],
+          optionalServices: BLE_OPTIONAL_SERVICES,
         });
       } catch (error) {
         if (error && (error.name === "NotFoundError" || error.name === "AbortError")) {
