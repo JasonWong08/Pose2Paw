@@ -84,3 +84,12 @@
 ## Addendum (2026-12-23, after the first hardware test)
 
 Turning and nodding worked. Kai asked that tilting the head toward a shoulder also move the robot's head (option 2: Nybble has no roll joint, so the ear-line tilt adds to pan, `rollGain` 1 → 1° of pan per 1° of tilt, baseline at READY). Pan and tilt are now measured in the ear line's frame, so a tilted head doesn't leak into the turn or the nod.
+
+## Addendum 2 (2026-12-23): left thumb → tail (approved by Kai)
+
+- Measure the spread of the hand labelled "left": angle between thumb (landmark 2 → 4) and index base (0 → 5), in the image plane.
+- Spread at READY = tail centred. Tail = `tailSign × (spread − base) × 2`, clamped to ±60° (firmware allows ±120°). Gain and sign unverified.
+- The tail (joint 2) rides as one extra pair in the same `I` command; `jointIds` is unchanged so the hidden Upper Body code keeps its joint order.
+- Thumb lost → tail holds. Pairing doesn't wait for the thumb. Same quick 1€ filter as the head.
+- Hints gain "Left thumb → tail" (en, zh). Nybble Q only (`fingerTail` on `nybbleQ`).
+- Tests first: the spread math, the tail mapping, and an `I` command with `2, tail` decoded through the real encoder.
