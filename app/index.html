@@ -4840,9 +4840,10 @@
       addConsoleMessage("Upper Body: sitting up (prepare)", "good");
       (async () => {
         if (profile.gyroToggle) await turnGyroOffByToggle(profile.gyroToggle);
+        // control.py:101 also sends a C blue flash. Not sent: on Nybble Q without the RGB ultrasonic module,
+        // C stopped the robot from answering for about 24 s (serial log 2026-12-23 21:00:18 → 21:00:42).
         const steps = [
           { label: "prepare", command: encodeCommand("K", profile.imitation.prepare), token: "K", timeoutMs: PREPARE_MS },
-          { label: "C flash", command: encodeCommand("C", [0, 0, 127, 0, 2]), token: "C" }, // E_RGB_ALL, E_EFFECT_FLASH
         ];
         for (const s of steps) {
           try {
@@ -4886,7 +4887,7 @@
       seatHoldUntil = 0;
       if (!send || !ids.length) return;
       const c = activeProfile().standCmd;
-      sendRobotCommand(encodeCommand(c.token, c.params), { token: c.token })
+      sendRobotCommand(encodeCommand(c.token, c.params), { token: c.token, timeoutMs: 3000 })
         .then((via) => addConsoleMessage("Upper Body: standing up, sent " + c.label + " → " + via, "good"))
         .catch((e) => addConsoleMessage(c.label + " failed: " + (e.message || e), "warn"));
     }
@@ -8384,6 +8385,9 @@
 
     btnResetCalib.addEventListener("click", resetCalibration);
 
+    /** kup answers k only after the move ends (about 1 s on Nybble Q, serial log 2026-12-23). */
+    const STAND_ACK_MS = 3000;
+
     /** Standing pose (profile.standCmd), then every player redoes the ready step before control resumes. */
     function standRobot() {
       if (window.EYE_TUNE.walk) toggleEyeWalk(); // Step off (also ends a walk burst)
@@ -8394,7 +8398,7 @@
         addConsoleMessage("Stand: " + t("notConnected"), "warn");
         return;
       }
-      sendRobotCommand(encodeCommand(c.token, c.params), { token: c.token })
+      sendRobotCommand(encodeCommand(c.token, c.params), { token: c.token, timeoutMs: STAND_ACK_MS })
         .then((via) => addConsoleMessage("Sent " + c.label + " → " + via, "good"))
         .catch((e) => addConsoleMessage(c.label + " failed: " + (e.message || e), "warn"));
     }
