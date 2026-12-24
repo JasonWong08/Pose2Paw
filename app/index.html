@@ -2402,8 +2402,9 @@
     let lastVideoTime = -1;
     /** Finger mode head follow: latest head seen by the pose model ({nose, lEar, rEar, t}, client px), or null. */
     let fingerHeadPts = null;
-    let fingerPoseFrame = 0;
     const FINGER_HEAD_STALE_MS = 500;
+    /** Head follow smoothing (was 1.0 / 0.05: too slow). Lower mincutoff = steadier, higher beta = faster. */
+    const HEAD_FILTER = { mincutoff: 1.5, beta: 0.5 };
     let fpsFrames = 0;
     let fpsLastMs = performance.now();
     let showConsoleTime = true;
@@ -5895,7 +5896,8 @@
           raw = headFollowAngles(hc, h.nose, h.lEar, h.rEar, st.headTiltBase, st.headRollBase);
         }
         if (raw) {
-          if (!st.headFilters) st.headFilters = [new OneEuroFilter(1.0, 0.05), new OneEuroFilter(1.0, 0.05)];
+          // 1€ tuned for quick heads: higher beta lets fast turns through with little lag; still smooth when still.
+          if (!st.headFilters) st.headFilters = [new OneEuroFilter(HEAD_FILTER.mincutoff, HEAD_FILTER.beta), new OneEuroFilter(HEAD_FILTER.mincutoff, HEAD_FILTER.beta)];
           st.headLast = { pan: st.headFilters[0].filter(raw.pan, now), tilt: st.headFilters[1].filter(raw.tilt, now) };
         }
       }
@@ -7926,7 +7928,8 @@
       try {
         prepareOverlayFrame();
         if (fingerMode) {
-          if (activeProfile().fingerHead && poseLandmarker && fingerPoseFrame++ % 2 === 0) {
+          // Every frame: at 43 fps with both models there was room, and every 2nd frame added lag (Kai, 2026-12-23).
+          if (activeProfile().fingerHead && poseLandmarker) {
             updateFingerHead(poseLandmarker.detectForVideo(video, Math.round(now)), now);
           }
           renderFingers(handLandmarker.detectForVideo(video, Math.round(now)));
