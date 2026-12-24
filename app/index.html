@@ -1602,6 +1602,7 @@
     import {
       ROBOT_PROFILES,
       gaitValues,
+      fingerLiftValues,
       fallbackMode,
       jointPairs,
       encodeCommand,
@@ -1617,6 +1618,11 @@
       flipLikeOriginal,
       sitUpFrames,
       clampToProfile,
+      applyFingerHead,
+      FINGER_BEND_RANGES,
+      FINGER_LIFT_HYSTERESIS,
+      fingerLiftThresholds,
+      stepFingerLift,
       headFollowAngles,
       thumbSpreadDeg,
       tailFromThumb,
@@ -1693,9 +1699,10 @@
           "<p>The top-left dial switches to <b>Finger Tracking</b>. Both hands’ index and middle fingers drive the legs:</p>" +
           "<ul>" +
           "<li><b>Index</b> → front legs; <b>middle</b> → back legs. Your left/right hand maps to the left/right legs.</li>" +
-          "<li>The command uses the finger’s <b>3D bend</b> (MediaPipe world landmarks: knuckle + PIP + DIP). This is not the angle projected on the camera image. Index <b>15°–40°</b> and middle <b>18°–50°</b> each fill the full joint range (b±range). A smaller reading sits at the negative limit; a larger one at the positive limit.</li>" +
-          "<li>Get ready by holding <b>both</b> hands up so the index and middle fingers are visible and point generally upward. They do not have to be straight.</li>" +
+          "<li>Finger control uses the <b>3D bend</b> (knuckle + PIP + DIP) with hysteresis: bending a finger down near its most bent (≥ 40% of its range) for 3 frames → that leg <b>lifts forward to its highest pose</b>; straightening it near straight (≤ 35% of its range) for 3 frames → it <b>lands back on the ground</b> (neutral). Between thresholds the leg keeps its current state. Ranges LF/RF/RB/LB: <b>15–63° / 6–73° / 14–75° / 22–72°</b>.</li>" +
+          "<li>Get ready by holding <b>both</b> hands up with the index and middle fingers pointing up (they do not have to be straight).</li>" +
           "<li>Dropping the hands or turning the fingers away from upward during countdown restarts preparation. Losing the hands for about <b>2 seconds</b> restarts preparation, and <b>no joint commands</b> are sent during that wait.</li>" +
+          "<li>Head follow: face the camera with both ears visible. Nybble / Nybble Q turn left/right and up/down; Bittle / Bittle X turn left/right only; Quaddle has no head, so it ignores your head.</li>" +
           "</ul>" +
           "<h4>Body follow</h4>" +
           "<p>The top-left dial switches to <b>Body Follow</b>. The robot responds to where your body is: its eyes look at you, it <b>leans toward you</b>, and if stepping is enabled it <b>walks toward or away from you</b>. There is no READY countdown.</p>" +
@@ -1791,13 +1798,17 @@
         tracking: "Tracking",
         idle: "Idle",
         mapReady: "Ready b±{range}",
+        mapReadyLift: "Ready lift / ground",
         mapTracking: "Tracking {n}/4",
         expandMotion: "Waiting for stretch calibration",
         raiseArmsPrompt: "Fully extend arms and legs,\nraise elbows above shoulders",
         peacePrompt: "Raise both hands\nIndex and middle pointing up",
-        peacePromptHead: "Face the camera and raise both hands\nIndex and middle pointing up\nIndex → front legs · Middle → back legs · Left thumb → tail · Head → head",
+        peacePromptHead: "Face the camera and raise both hands\nIndex and middle pointing up\nIndex → front legs · Middle → back legs",
+        fingerHeadBoth: "Head up/down/left/right → head",
+        fingerHeadPan: "Head left/right → head",
+        fingerTailHint: "Left thumb → tail",
         headIllegalFinger: "Head not found!\nFace the camera; keep your head and both hands in frame",
-        "readyFlash-finger-head": "Start moving your fingers and head!\nIndex → front legs · Middle → back legs\nLeft hand → left legs · Right hand → right legs · Left thumb → tail · Head → head",
+        "readyFlash-finger-head": "Start moving your fingers and head!\nIndex → front legs · Middle → back legs\nLeft hand → left legs · Right hand → right legs",
         getReadyN: "Keep your pose steady\n{n}",
         readyFlash: "Start moving",
         "readyFlash-finger": "Start moving your fingers!\nIndex → front legs · Middle → back legs",
@@ -1819,7 +1830,7 @@
         angleChartTitle: "Δa · time ↓",
         angleChartNoteBase: "│ yellow=base 0",
         angleChartNoteCenter: "center=−R (elbow stretch)",
-        angleChartNoteCenterFinger: "center=−R (finger straight)",
+        angleChartNoteCenterFinger: "bottom=ground · top=lifted",
         serialUnavailable:
           "Web Serial unavailable (use Chrome with HTTPS or localhost)",
         console: "Console",
@@ -1913,9 +1924,10 @@
           "<p>左上角拨动按钮可切到<b>手指追踪</b>。双手食指、中指分别驱动腿：</p>" +
           "<ul>" +
           "<li><b>食指</b> → 前腿；<b>中指</b> → 后腿。左手/右手对应左/右腿。</li>" +
-          "<li>指令用手指的<b>三维弯曲角</b>（MediaPipe 世界坐标：掌指关节 + PIP + DIP），不是画面上的投影角。食指 <b>15°–40°</b>、中指 <b>18°–50°</b> 各自铺满关节可动范围（b±range）。读数越小越靠近负角度极限，越大越靠近正角度极限。</li>" +
-          "<li>准备时只要<b>双手食指和中指</b>都入镜，且大方向朝上即可，不必伸直，并保持到倒计时结束。</li>" +
+          "<li>手指控制用<b>三维弯曲角</b>（掌指关节 + PIP + DIP）和双阈值滞回：手指向下弯到接近最弯（≥ 范围前 40%）并持续 3 帧 → 对应腿<b>向前抬到最高姿态</b>；伸直接近最直（≤ 范围前 35%）并持续 3 帧 → 该腿<b>落回地面 neutral</b>；两个阈值之间保持当前状态。左前/右前/右后/左后区间：<b>15–63° / 6–73° / 14–75° / 22–72°</b>。</li>" +
+          "<li>准备时双手举起、<b>食指和中指朝上</b>并保持到倒计时结束即可，不必伸直。</li>" +
           "<li>倒计时中放下双手或手指不再朝上会重新准备。丢失双手识别约 <b>2 秒</b>后重新准备，等待期间<strong>不发送</strong>关节指令。</li>" +
+          "<li>头部跟随：面向镜头，双耳可见。Nybble / Nybble Q 可左右、上下转头；Bittle / Bittle X 只能左右转头；Quaddle 没有头，不会跟随头部。</li>" +
           "</ul>" +
           "<h4>身体跟随</h4>" +
           "<p>左上角拨动按钮可切到<b>身体跟随</b>。机器人会根据你身体的位置做出反应：眼睛看向你、<b>朝你侧倾</b>，若开启走动则会<b>朝你走近或后退</b>。没有 READY 倒计时。</p>" +
@@ -2006,13 +2018,17 @@
         tracking: "追踪中",
         idle: "待机",
         mapReady: "就绪 b±{range}",
+        mapReadyLift: "就绪 抬腿 / 落地",
         mapTracking: "追踪 {n}/4",
         expandMotion: "等待舒展标定",
         raiseArmsPrompt: "使双臂和双腿充分舒展，\n双肘抬过肩",
         peacePrompt: "举起双手\n食指与中指朝上",
-        peacePromptHead: "面向镜头并举起双手\n食指与中指朝上\n食指 → 前腿 · 中指 → 后腿 · 左拇指 → 尾巴 · 头 → 头",
+        peacePromptHead: "面向镜头并举起双手\n食指与中指朝上\n食指 → 前腿 · 中指 → 后腿",
+        fingerHeadBoth: "头部上下左右 → 头",
+        fingerHeadPan: "头部左右 → 头",
+        fingerTailHint: "左拇指 → 尾巴",
         headIllegalFinger: "未识别头部！\n请面向镜头，让头部和双手都在画面中",
-        "readyFlash-finger-head": "开始移动手指和头部！\n食指 → 前腿 · 中指 → 后腿\n左手 → 左腿 · 右手 → 右腿 · 左拇指 → 尾巴 · 头 → 头",
+        "readyFlash-finger-head": "开始移动手指和头部！\n食指 → 前腿 · 中指 → 后腿\n左手 → 左腿 · 右手 → 右腿",
         getReadyN: "Keep your pose steady\n{n}",
         readyFlash: "Start moving",
         "readyFlash-finger": "Start moving your fingers!\nIndex → front legs · Middle → back legs",
@@ -2034,7 +2050,7 @@
         angleChartTitle: "Δa · 时间↓",
         angleChartNoteBase: "│ 黄线=base 0",
         angleChartNoteCenter: "中线=−R（肘舒展）",
-        angleChartNoteCenterFinger: "中线=−R（手指伸直）",
+        angleChartNoteCenterFinger: "底部=落地 · 顶部=抬腿",
         serialUnavailable:
           "Web Serial 不可用（请用 Chrome，且为 HTTPS 或 localhost）",
         console: "控制台",
@@ -2158,12 +2174,7 @@
      * ~70° of upper-arm/thigh rotation ≈ the old 50% shoulder-width travel.
      */
     const STRETCH_PITCH_SPAN = 70;
-    /**
-     * Observed 3D finger-bend degrees that fill the robot's full ±ANGLE_RANGE.
-     * Low end → b−RANGE (negative limit); high end → b+RANGE.
-     */
-    const FINGER_INDEX_BEND = { min: 15, max: 40 };
-    const FINGER_MIDDLE_BEND = { min: 18, max: 50 };
+    /** Per-leg finger bend → lift ranges [LF, RF, RB, LB] live in robot-profiles.js. */
     /** Max wait for non-stream commands that await firmware ack. */
     const CMD_ACK_TIMEOUT_MS = 100;
     /**
@@ -2407,8 +2418,12 @@
     /** Finger mode head follow: latest head seen by the pose model ({nose, lEar, rEar, t}, client px), or null. */
     let fingerHeadPts = null;
     const FINGER_HEAD_STALE_MS = 500;
-    /** Head follow smoothing (was 1.0 / 0.05: too slow). Lower mincutoff = steadier, higher beta = faster. */
-    const HEAD_FILTER = { mincutoff: 1.5, beta: 0.5 };
+    /** Head follow smoothing: low cutoff/beta keeps the servo steady at rest; fast turns still pass through. */
+    const HEAD_FILTER = { mincutoff: 0.5, beta: 0.03 };
+    /** Tail smoothing stays responsive (ol thumb spreads quickly). */
+    const TAIL_FILTER = { mincutoff: 1.5, beta: 0.5 };
+    /** Only move the head joint once the filtered angle has moved by this many degrees (stops micro-jitter). */
+    const HEAD_OUTPUT_DEADBAND = 5;
     let fpsFrames = 0;
     let fpsLastMs = performance.now();
     let showConsoleTime = true;
@@ -2513,6 +2528,7 @@
           readyGate: createReadyGateState(),
           trackers: null, // filled once PctRangeTracker / JOINT_NAMES exist
           angleFilters: null,
+          fingerLiftStates: Array.from({ length: 4 }, () => ({ state: 0, count: 0 })),
           calibLocked: false,
         });
       }
@@ -2522,6 +2538,9 @@
       }
       if (!st.angleFilters && typeof createAngleFilters === "function") {
         st.angleFilters = createAngleFilters();
+      }
+      if (!st.fingerLiftStates) {
+        st.fingerLiftStates = Array.from({ length: 4 }, () => ({ state: 0, count: 0 }));
       }
       return st;
     }
@@ -3916,12 +3935,13 @@
      * freeEnd "max": knees — stretch → minV (a_max), maxV = stretch + span (a_min).
      * freeEnd "flex": fingers — fixed bend band (index 15–40, middle 18–50)
      *   fills b±RANGE. Smaller bend → negative limit.
+     * freeEnd "lift": fingers — direction angle (degrees from up) for the lift/ground state machine.
      */
     class PctRangeTracker {
       constructor(name, freeEnd) {
         this.name = name;
         this.freeEnd =
-          freeEnd === "max" ? "max" : freeEnd === "flex" ? "flex" : "min";
+          freeEnd === "max" ? "max" : freeEnd === "flex" ? "flex" : freeEnd === "lift" ? "lift" : "min";
         this.pctFilter = new OneEuroFilter(
           PCT_FILTER_MINCUTOFF,
           PCT_FILTER_BETA,
@@ -3953,7 +3973,7 @@
        */
       lockStretch(pct) {
         if (pct == null || Number.isNaN(pct)) return;
-        if (this.freeEnd === "flex") {
+        if (this.freeEnd === "flex" || this.freeEnd === "lift") {
           this.minV = pct;
           this.maxV = pct + STRETCH_PITCH_SPAN;
         } else if (this.freeEnd === "min") {
@@ -3998,12 +4018,14 @@
       /**
        * Elbows/knees: min→b+R, max→b-R.
        * Fingers (flex): min (straight)→b−R, max (bent)→b+R.
+       * Fingers (lift) use stepFingerDirectionLift instead of this continuous map.
        */
       mapToAngle(pct, b) {
         if (!this.ready || pct == null || Number.isNaN(pct)) return null;
         const span = this.maxV - this.minV;
         let t = (pct - this.minV) / span;
         t = Math.max(0, Math.min(1, t)); // clamp past stretch / past free end
+        if (this.freeEnd === "lift") return null;
         const angle =
           this.freeEnd === "flex"
             ? b - ANGLE_RANGE + t * (2 * ANGLE_RANGE)
@@ -4020,7 +4042,7 @@
       const tag = suffix != null ? String(suffix) : "";
       const ends =
         trackMode === "finger"
-          ? ["flex", "flex", "flex", "flex"]
+          ? ["lift", "lift", "lift", "lift"]
           : JOINT_FREE_ENDS;
       return JOINT_NAMES.map(
         (n, i) => new PctRangeTracker(tag ? n + "#" + tag : n, ends[i])
@@ -4048,16 +4070,16 @@
         (v) => v != null && !Number.isNaN(v)
       );
       if (elbowVals.length < 2 || kneeVals.length < 2) return false;
-      if (st.trackers[0].freeEnd === "flex") {
-        const index = FINGER_INDEX_BEND;
-        const middle = FINGER_MIDDLE_BEND;
-        st.trackers[0].lockBand(index.min, index.max);
-        st.trackers[1].lockBand(index.min, index.max);
-        st.trackers[2].lockBand(middle.min, middle.max);
-        st.trackers[3].lockBand(middle.min, middle.max);
+      if (st.trackers[0].freeEnd === "flex" || st.trackers[0].freeEnd === "lift") {
+        st.trackers.forEach((tr, i) => {
+          const r = FINGER_BEND_RANGES[i];
+          tr.lockBand(r.min, r.max);
+        });
         st.calibLocked = true;
         addConsoleMessage(
-          `Finger map P#${st.trackId}: index ${index.min}..${index.max}° and middle ${middle.min}..${middle.max}° → full b±${ANGLE_RANGE}`,
+          `Finger map P#${st.trackId}: ` +
+            FINGER_BEND_RANGES.map((r) => `${r.min}..${r.max}°`).join(" / ") +
+            " → lift/ground states (bend down lifts, straight lands) [LF/RF/RB/LB]",
           "good"
         );
         return true;
@@ -4086,8 +4108,10 @@
       st.tailLast = null;
       if (st.tailFilter) st.tailFilter.reset();
       st.headLast = null;
+      st.headOut = null;
       if (st.headFilters) st.headFilters.forEach((f) => f.reset());
       if (st.trackers) st.trackers.forEach((tr) => tr.reset());
+      if (st.fingerLiftStates) st.fingerLiftStates.forEach((ls) => { ls.state = 0; ls.count = 0; });
       if (st.angleFilters) st.angleFilters.forEach((f) => f.reset());
       else if (typeof createAngleFilters === "function") {
         st.angleFilters = createAngleFilters();
@@ -4733,7 +4757,10 @@
       const queueKey = (opts && opts.queueKey) || "__sync__";
       const robotIds = opts && "robotIds" in opts ? opts.robotIds : null;
       const updateHud = !opts || opts.updateHud !== false;
+      const liftMode = !!(trackers[0] && trackers[0].freeEnd === "lift");
+      const liftStates = opts && opts.liftStates;
       const a = [null, null, null, null];
+      const lifts = [0, 0, 0, 0];
       const ranges = [];
       let readyCount = 0;
 
@@ -4747,13 +4774,28 @@
         });
         if (tr.ready) {
           readyCount++;
-          let ang = tr.mapToAngle(smoothed, B_BASE[i]);
-          if (ang != null && angleFilters && angleFilters[i]) {
-            ang = angleFilters[i].filter(ang, now);
+          if (liftMode) {
+            // Two-state leg control: straight → lifted, bent → ground, hysteresis + 3 frames.
+            const ls = liftStates && liftStates[i];
+            let state = ls ? ls.state : 0;
+            if (allowSend && ls && smoothed != null) {
+              const next = stepFingerLift(state, ls.count, smoothed, FINGER_BEND_RANGES[i]);
+              ls.state = next.state;
+              ls.count = next.count;
+              state = next.state;
+            }
+            lifts[i] = state;
+            a[i] = state ? B_BASE[i] + ANGLE_RANGE : B_BASE[i] - ANGLE_RANGE;
+          } else {
+            let ang = tr.mapToAngle(smoothed, B_BASE[i]);
+            if (ang != null && angleFilters && angleFilters[i]) {
+              ang = angleFilters[i].filter(ang, now);
+            }
+            a[i] = clampToJointRange(ang != null ? ang : B_BASE[i], B_BASE[i]);
           }
-          a[i] = clampToJointRange(ang != null ? ang : B_BASE[i], B_BASE[i]);
         } else {
-          a[i] = B_BASE[i];
+          lifts[i] = 0;
+          a[i] = liftMode ? B_BASE[i] - ANGLE_RANGE : B_BASE[i];
           if (angleFilters && angleFilters[i]) angleFilters[i].reset();
         }
       }
@@ -4761,7 +4803,9 @@
       if (updateHud) {
         statCalibEl.textContent =
           readyCount === 4
-            ? t("mapReady", { range: ANGLE_RANGE })
+            ? liftMode
+              ? t("mapReadyLift")
+              : t("mapReady", { range: ANGLE_RANGE })
             : t("mapTracking", { n: readyCount });
       }
 
@@ -4779,6 +4823,7 @@
             : "warmup",
         pcts,
         a: angles,
+        lifts: liftMode ? lifts.slice() : null,
         ranges,
         cmdBusy: q.busy,
         readyPhase: (opts && opts.readyPhase) || "",
@@ -4802,13 +4847,13 @@
         return null;
       }
 
-      let values = gaitValues(activeProfile(), angles.map((v, i) => v - B_BASE[i]));
+      let values = liftMode
+        ? fingerLiftValues(activeProfile(), lifts)
+        : gaitValues(activeProfile(), angles.map((v, i) => v - B_BASE[i]));
       const head = opts && opts.head;
       if (head) {
-        // Finger mode head follow: joints 0 (pan) and 1 (tilt) are jointIds[0], [1] on Nybble.
-        values[activeProfile().jointIds.indexOf(0)] = head.pan;
-        values[activeProfile().jointIds.indexOf(1)] = head.tilt;
-        values = clampToProfile(activeProfile(), values);
+        // Finger mode head follow: pan/tilt joints come from the profile (Bittle: pan only).
+        values = applyFingerHead(activeProfile(), values, head);
       }
       lastControlSnapshot.a = values; // debug HUD prints these per profile joint
       const extraPairs = opts && opts.tail != null ? [[activeProfile().fingerTail.joint, Math.round(opts.tail)]] : [];
@@ -5918,9 +5963,14 @@
           raw = headFollowAngles(hc, h.nose, h.lEar, h.rEar, st.headTiltBase, st.headRollBase);
         }
         if (raw) {
-          // 1€ tuned for quick heads: higher beta lets fast turns through with little lag; still smooth when still.
           if (!st.headFilters) st.headFilters = [new OneEuroFilter(HEAD_FILTER.mincutoff, HEAD_FILTER.beta), new OneEuroFilter(HEAD_FILTER.mincutoff, HEAD_FILTER.beta)];
-          st.headLast = { pan: st.headFilters[0].filter(raw.pan, now), tilt: st.headFilters[1].filter(raw.tilt, now) };
+          const panF = st.headFilters[0].filter(raw.pan, now);
+          const tiltF = st.headFilters[1].filter(raw.tilt, now);
+          if (!st.headOut) st.headOut = { pan: panF, tilt: tiltF };
+          // Deadband on the output: hold the last sent target until the filtered angle really moves.
+          if (panF != null && Math.abs(panF - st.headOut.pan) >= HEAD_OUTPUT_DEADBAND) st.headOut.pan = panF;
+          if (tiltF != null && Math.abs(tiltF - st.headOut.tilt) >= HEAD_OUTPUT_DEADBAND) st.headOut.tilt = tiltF;
+          st.headLast = { pan: st.headOut.pan, tilt: st.headOut.tilt };
         }
       }
       return st.headLast || null;
@@ -5935,7 +5985,7 @@
       st.tailSpread = spread;
       if (ready && spread != null) {
         if (st.tailBase == null) st.tailBase = spread; // thumb at READY = tail centred
-        if (!st.tailFilter) st.tailFilter = new OneEuroFilter(HEAD_FILTER.mincutoff, HEAD_FILTER.beta);
+        if (!st.tailFilter) st.tailFilter = new OneEuroFilter(TAIL_FILTER.mincutoff, TAIL_FILTER.beta);
         st.tailLast = st.tailFilter.filter(tailFromThumb(tc, spread, st.tailBase), now);
       }
       return st.tailLast ?? null;
@@ -6914,17 +6964,23 @@
       );
 
       const followHead = !!activeProfile().fingerHead;
+      const headHint = followHead
+        ? "\n" + t(activeProfile().fingerHead.tiltJoint != null ? "fingerHeadBoth" : "fingerHeadPan")
+        : "";
+      const tailHint = activeProfile().fingerTail ? "\n" + t("fingerTailHint") : "";
       const headSeen = !!(fingerHeadPts && now - fingerHeadPts.t < FINGER_HEAD_STALE_MS);
       if (asg && asg.isController) {
         updateReadyGateState(st.readyGate, sample, now, {
           label: "Hands",
           // Nybble Q head follow: pairing also needs the head; once controlling, the hands are enough
           // (a lost head just holds its last angle).
-          isLegal: (s) => !!(s && s.legal) && (!followHead || st.readyGate.phase === READY_PHASE.CONTROLLING || headSeen),
+          // Hands alone are enough to pair; head follow is optional (head simply holds/follows once seen).
+          isLegal: (s) => !!(s && s.legal),
           isArmed: (s) => !!(s && s.peace),
           illegalText: () => t(followHead && sample.legal && !headSeen ? "headIllegalFinger" : "handsIllegal"),
-          armedText: () => t(followHead ? "peacePromptHead" : "peacePrompt"),
-          readyFlashText: () => t(followHead ? "readyFlash-finger-head" : "readyFlash-finger"),
+          armedText: () => (followHead ? t("peacePromptHead") + headHint + tailHint : t("peacePrompt")),
+          readyFlashText: () =>
+            followHead ? t("readyFlash-finger-head") + headHint + tailHint : t("readyFlash-finger"),
           persistReadyFlash: true,
           illegalResetMs: FINGER_ILLEGAL_RESET_MS,
           onHardReset: () => {
@@ -6974,7 +7030,12 @@
           );
         }
         if (activeProfile().fingerHead) {
-          lines.push(head ? `  head: pan ${head.pan.toFixed(0)}  tilt ${head.tilt.toFixed(0)}` : "  head: not found");
+          const tilt = activeProfile().fingerHead.tiltJoint != null;
+          lines.push(
+            head
+              ? `  head: pan ${head.pan.toFixed(0)}` + (tilt ? `  tilt ${head.tilt.toFixed(0)}` : "")
+              : "  head: not found"
+          );
         }
         updateGaitControl(pitches, {
           head,
@@ -6982,6 +7043,7 @@
           allowSend: allowSend && queueKey !== "__none__",
           trackers: st.trackers,
           angleFilters: st.angleFilters,
+          liftStates: st.fingerLiftStates,
           now,
           queueKey,
           robotIds,
@@ -6994,16 +7056,18 @@
             (st.readyGate.prompt ? ` — ${st.readyGate.prompt.replace(/\n/g, " ")}` : "")
         );
         lines.push(
-          `  map: index ${FINGER_INDEX_BEND.min}..${FINGER_INDEX_BEND.max}° / middle ${FINGER_MIDDLE_BEND.min}..${FINGER_MIDDLE_BEND.max}° → b±${ANGLE_RANGE}` +
+          `  lift: [${(st.fingerLiftStates || []).map((ls) => (ls.state ? "L" : "G")).join(" ")}]  ` +
+            `(LF RF RB LB; L=lifted G=ground, bend≥${FINGER_LIFT_HYSTERESIS.liftFrac} lifts, ≤${FINGER_LIFT_HYSTERESIS.landFrac} lands, ${FINGER_LIFT_HYSTERESIS.confirmFrames} frames)` +
             (st.calibLocked ? " (locked)" : " (pending)")
         );
         const names = ["L-Index", "R-Index", "R-Mid", "L-Mid"];
         for (let ti = 0; ti < 4; ti++) {
           const tr = st.trackers[ti];
+          const ls = st.fingerLiftStates && st.fingerLiftStates[ti];
           let extra = fmtPitch(pitches[ti]);
           if (tr && tr.ready) {
-            const ang = tr.mapToAngle(pitches[ti], B_BASE[ti]);
-            extra += `  [${tr.minV.toFixed(0)}..${tr.maxV.toFixed(0)}]→a=${ang != null ? ang.toFixed(0) : "—"}`;
+            const th = fingerLiftThresholds(FINGER_BEND_RANGES[ti]);
+            extra += `  [${tr.minV.toFixed(0)}..${tr.maxV.toFixed(0)}] ground≤${th.landAt.toFixed(0)}° lift≥${th.liftAt.toFixed(0)}° → ${ls && ls.state ? "lifted" : "ground"}`;
           }
           lines.push(`  ${names[ti].padEnd(8)} ${extra}`);
         }
@@ -8033,7 +8097,7 @@
         rafId = requestAnimationFrame(tick);
         addConsoleMessage(
           trackMode === "finger"
-            ? `Camera started — index ${FINGER_INDEX_BEND.min}..${FINGER_INDEX_BEND.max}° and middle ${FINGER_MIDDLE_BEND.min}..${FINGER_MIDDLE_BEND.max}° fill b±${ANGLE_RANGE}`
+            ? `Camera started — finger bend: LF ${FINGER_BEND_RANGES[0].min}..${FINGER_BEND_RANGES[0].max}° / RF ${FINGER_BEND_RANGES[1].min}..${FINGER_BEND_RANGES[1].max}° / RB ${FINGER_BEND_RANGES[2].min}..${FINGER_BEND_RANGES[2].max}° / LB ${FINGER_BEND_RANGES[3].min}..${FINGER_BEND_RANGES[3].max}° → bend down lifts, straight lands`
             : `Camera started — stretch at READY locks elbows→a_min / knees→a_max (b±${ANGLE_RANGE}°)`,
           "good"
         );

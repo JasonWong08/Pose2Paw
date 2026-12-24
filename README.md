@@ -17,10 +17,10 @@ A hands-on physical AI demo for classrooms, makerspaces and exhibitions, by [Pet
 
 ## Ways to control the robot
 
-| Mode | Quaddle | Nybble Q |
-|---|---|---|
-| Elbow & Knee Tracking | ✓ | — |
-| Finger Tracking | ✓ legs | ✓ legs, head and tail |
+| Mode | Quaddle | Nybble / Nybble Q | Bittle / Bittle X |
+|---|---|---|---|
+| Elbow & Knee Tracking | ✓ | — | — |
+| Finger Tracking | ✓ legs | ✓ legs, head (left/right + up/down), tail on Nybble Q | ✓ legs, head (left/right only) |
 | Body Follow | ✓ | — |
 | Upper Body Tracking | — | hidden for now |
 
@@ -48,7 +48,7 @@ Porting notes. These follow `control.py`: 3D landmarks, confidence 0.5, a 2° de
 
 ### 3. Finger Tracking
 
-Built for crowded events, where several people in view confuse full-body tracking. Hold both hands up: index fingers drive the front legs, middle fingers the back legs, and each hand controls its own side. With the right timing and amplitude, Quaddle can walk, trot or bound.
+Built for crowded events, where several people in view confuse full-body tracking. Hold both hands up: index fingers drive the front legs, middle fingers the back legs, and each hand controls its own side. Finger control is a two-state leg control based on 3D finger bend with hysteresis. READY requires both hands up with index and middle fingers pointing up. Bending a finger down near its most bent (≥40% of its range) for 3 frames lifts the matching leg forward to its highest pose; straightening it near straight (≤35% of its range) for 3 frames lands it back on the ground (neutral). Between thresholds the leg keeps its current state. Ranges LF/RF/RB/LB: 15–63° / 6–73° / 14–75° / 22–72°. On Nybble / Bittle the lift pose moves both shoulder and knee to a forward high-step pose (shoulder mirrored to the forward side of neutral); on Quaddle the single leg joint goes to neutral + 25°.
 
 On **Nybble Q**, Finger Tracking drives the whole cat:
 
@@ -63,7 +63,9 @@ On **Nybble Q**, Finger Tracking drives the whole cat:
 | Your head, tilting toward a shoulder | its head, turning a little that way (it has no motor to copy the tilt itself) |
 | Left thumb, out or tucked in | its tail, swinging |
 
-To pair, face the camera and raise both hands with index and middle fingers pointing up. The app draws a line between your ears and a ring on your nose once it has found your head, and highlights your left thumb in orange. Your head and thumb positions at READY count as level and centred. Once you're controlling, the legs only need your hands: if your face or thumb is lost, the head or tail holds its last position. The head moves like your reflection. Strengths and directions are first guesses, set in `fingerHead` and `fingerTail` in `app/robot-profiles.js`.
+To pair, face the camera and raise both hands with the index and middle fingers pointing up (they do not need to be straight). The app draws a line between your ears and a ring on your nose once it has found your head, and highlights your left thumb in orange. Your head and thumb positions at READY count as level and centred. Once you're controlling, the legs only need your hands: if your face or thumb is lost, the head or tail holds its last position. The head moves like your reflection. Strengths and directions are first guesses, set in `fingerHead` and `fingerTail` in `app/robot-profiles.js`.
+
+Head follow depends on the robot's head joints: **Nybble** and **Nybble Q** turn left/right and up/down; **Bittle** and **Bittle X** turn left/right only (no tilt joint); **Quaddle** has no head, so Finger Tracking only moves its legs.
 
 [![Two hands make V signs in front of a webcam: index fingers move Quaddle's front legs and middle fingers its back legs; then visitors at an event steer Quaddle along a cardboard box track](media/finger-tracking.gif)](https://youtu.be/kbk8TnLfSDU)
 
@@ -114,7 +116,7 @@ After connecting, check the **Robot** menu. On USB and Bluetooth the app asks th
 ## Troubleshooting
 
 - **Finger Tracking won't get ready or stops responding:** cover the camera with your finger for about 2 seconds. Losing the hands restarts the ready step; then hold both hands up again.
-- **Nybble Q's head or tail moves the wrong way, or too little:** flip `panSign`, `tiltSign` or `tailSign`, or change the gains, in `app/robot-profiles.js`, then reload the page.
+- **Nybble / Bittle's head or Nybble Q's tail moves the wrong way, or too little:** flip `panSign`, `tiltSign` or `tailSign`, or change the gains, in `app/robot-profiles.js`, then reload the page.
 - **Robot heads for the edge:** give it more room, or run it inside a long rectangular box. With **Step** on in Body Follow, put a barrier at the table edge first.
 
 ## Two players, two robots
@@ -158,12 +160,15 @@ Physical AI is AI that perceives the real world and acts in it through a body. H
   jointIds: [...],               // joints this robot is sent, in the order of every values array
   neutral: [...],                // resting angle per jointIds entry
   limits: [[lo, hi], ...] | null,// per jointIds entry; null = ±125 only
-  gaitJoints: [a, b, c, d],      // joints driven by the 4-value gait output [L-Elbow, R-Elbow, R-Knee, L-Knee]
-                                 //   (Finger mode and Elbow & Knee mode)
+  gaitJoints: [a, b, c, d],      // joints driven by Elbow & Knee's 4-value ±25° gait output
+                                 //   [L-Elbow, R-Elbow, R-Knee, L-Knee]
   gaitSigns: [1, 1, 1, 1],       // ±1 per gaitJoints entry; -1 reverses that leg's swing
+  fingerLift: [                  // required: Finger mode 0..1 lift target per leg [LF, RF, RB, LB]
+    { 8: 59, 12: 13 }, ...       // joint id → lifted pose angle (ground = profile neutral)
+  ],
   modes: ["elbow", "upper", "finger", "eye"], // allowed tracking modes (TRACK_MODES); others are greyed out
   imitation: { headTiltOffset, backShoulder, backKneeBase, backKneeSpineDiv } | null,
-  fingerHead: { panGain, rollGain, tiltGain, panSign, tiltSign, visMin }, // optional: Finger mode head follow (joints 0, 1)
+  fingerHead: { panJoint, tiltJoint, panGain, rollGain, tiltGain, panSign, tiltSign, visMin }, // optional: Finger mode head follow; tiltJoint null = pan only
   fingerTail: { joint, gain, range, deadzone, tailSign },                // optional: Finger mode left thumb → tail
   initCmds: [{ token, params, label }], // sent after connect
 }
@@ -174,13 +179,13 @@ Physical AI is AI that perceives the real world and acts in it through a body. H
 4. If the robot needs a new body-pose mapping, add a mode to `TRACK_MODES` in `app/robot-profiles.js`, a controller for it to `POSE_CONTROLLERS` in `app/index.html`, a button to the mode dial, and the mode to the profile's `modes`. `"elbow"` (Quaddle) and `"upper"` (Nybble Q, Nybble) exist so far. `"upper"` needs `jointIds` to be exactly `[0, 1, 8, 9, 10, 11, 12, 13, 14, 15]`, and its arm and neck offsets (60, 75) are Nybble's and are written into `app/robot-profiles.js`. A robot with other joints or offsets (Bittle X, for example) needs its own mapping or more `imitation` constants.
 5. Add a test block for the robot in `tests/robot-profiles.test.mjs`.
 
-In Finger mode and in Elbow & Knee mode, each of the 4 `gaitJoints` swings ±25° around its `neutral` value, so pick `neutral` as the centre of the motion you want.
+In Elbow & Knee mode, each of the 4 `gaitJoints` swings ±25° around its `neutral` value, so pick `neutral` as the centre of the motion you want. In Finger mode, each leg switches between `neutral` (ground) and the profile's `fingerLift` target (walking max-lift pose) using the per-leg hysteresis state machine.
 
 ## FAQ
 
 **Do I need to write code?** No. Open the page, connect the robot and move.
 
-**Which robots does it work with?** [Quaddle](https://www.petoi.com/pages/quaddle-educational-robot-kit?utm_source=github&utm_medium=readme&utm_campaign=camwalkinggame). The mapping is written for Quaddle's four leg joints, one per elbow and knee. **[Nybble Q](https://www.petoi.com/products/petoi-nybble-q-robot-cat?utm_source=github&utm_medium=readme&utm_campaign=camwalkinggame) (experimental)** also works, in Finger mode: index fingers move the front legs, middle fingers the back legs, its head follows yours and your left thumb swings its tail. (An Upper Body mode ported from [OpenCat-Imitation](https://github.com/PetoiCamp/OpenCat-Imitation) is built but hidden.) Elbow & Knee and Body Follow are Quaddle-only. **Classic Nybble on the NyBoard (experimental)** gets the Finger mode legs (not the head or tail yet), over USB or the NyBoard Bluetooth dongle. Bittle isn't supported yet, and we'd welcome a pull request that adds it (see "Adding a robot"). A good starting point is our earlier [OpenCat Imitation demo](https://docs.petoi.com/applications/opencat-imitation-tutorial), which had Nybble imitate human body movements ([code](https://github.com/PetoiCamp/OpenCat-Imitation)).
+**Which robots does it work with?** [Quaddle](https://www.petoi.com/pages/quaddle-educational-robot-kit?utm_source=github&utm_medium=readme&utm_campaign=camwalkinggame). The mapping is written for Quaddle's four leg joints, one per elbow and knee. **[Nybble Q](https://www.petoi.com/products/petoi-nybble-q-robot-cat?utm_source=github&utm_medium=readme&utm_campaign=camwalkinggame) (experimental)** also works, in Finger mode: index fingers move the front legs, middle fingers the back legs, its head follows yours and your left thumb swings its tail. (An Upper Body mode ported from [OpenCat-Imitation](https://github.com/PetoiCamp/OpenCat-Imitation) is built but hidden.) Elbow & Knee and Body Follow are Quaddle-only. **Classic Nybble on the NyBoard (experimental)** gets Finger mode legs and head (left/right and up/down), over USB or the NyBoard Bluetooth dongle. **Bittle** and **Bittle X** (experimental) get Finger mode legs and left/right head turning, with no tail. A good starting point is our earlier [OpenCat Imitation demo](https://docs.petoi.com/applications/opencat-imitation-tutorial), which had Nybble imitate human body movements ([code](https://github.com/PetoiCamp/OpenCat-Imitation)).
 
 **Which browsers work?** Chrome (it uses Web Serial and Web Bluetooth). We haven't tested other browsers.
 

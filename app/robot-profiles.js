@@ -39,6 +39,8 @@ export const ROBOT_PROFILES = {
     gaitJoints: [2, 3, 4, 5],
     gaitSigns: [1, 1, 1, 1],
     modes: ["elbow", "finger", "eye"],
+    // Finger mode lifts: straight → neutral, full bend → neutral + 25° (per leg, gaitSigns +1).
+    fingerLift: [{ 2: 30 }, { 3: 30 }, { 4: 50 }, { 5: 50 }],
     standCmd: { token: "k", params: ["up"], label: "kup" }, // standing pose; kup on Quaddle firmware: unverified
     imitation: null,
     initCmds: [
@@ -64,8 +66,19 @@ export const ROBOT_PROFILES = {
     modes: ["finger"],
     standCmd: { token: "k", params: ["up"], label: "kup" }, // standing pose (Instinct*.h `up`)
     imitation: NYBBLE_IMITATION,
-    // Finger mode: the head (joints 0, 1) follows the player's head (headFollowAngles). Gains and signs unverified.
-    fingerHead: { panGain: 60, rollGain: 1, tiltGain: 120, panSign: 1, tiltSign: 1, visMin: 0.5 },
+    // Finger mode: the head (joints 0, 1) follows the player's head (headFollowAngles). Gains unverified;
+    // tiltSign -1: Nybble's tilt joint moves opposite to the landmark up/down delta (hardware check).
+    fingerHead: { panJoint: 0, tiltJoint: 1, panGain: 60, rollGain: 1, tiltGain: 120, panSign: 1, tiltSign: -1, visMin: 0.5 },
+    // Finger mode lifts: forward high-step pose. Knee comes from the highest-foot wkF
+    // frame (InstinctNybbleESP.h, 110 frames). Front shoulders (neutral +30) mirror forward
+    // to +1; back shoulders have neutral -30 on Nybble (unlike Bittle's +30), so their wkF
+    // value -59 is already on the forward side and must NOT be mirrored. Legs [LF, RF, RB, LB].
+    fingerLift: [
+      { 8: 1, 12: 13 }, // mirror of wkF frame 92 front shoulder
+      { 9: 1, 13: 13 }, // frame 37
+      { 10: -59, 14: -14 }, // frame 6 (back neutral -30; -59 is forward)
+      { 11: -59, 15: -14 }, // frame 61
+    ],
     // Finger mode: the left thumb's spread swings the tail (joint 2, firmware ±120°). Gain and sign unverified.
     // deadzone: thumb changes under this many degrees are ignored (moving the other fingers nudges the thumb).
     fingerTail: { joint: 2, gain: 2, range: 60, deadzone: 8, tailSign: 1 },
@@ -94,6 +107,75 @@ export const ROBOT_PROFILES = {
     imitation: NYBBLE_IMITATION,
     initCmds: [], // g, G and z are toggles on this firmware: send nothing
     gyroToggle: "G", // Upper Body sits up with gyro balance off: G toggles, the reply says the new state
+    // Finger mode: the head (joints 0, 1) follows the player's head; same mapping as Nybble Q.
+    fingerHead: { panJoint: 0, tiltJoint: 1, panGain: 60, rollGain: 1, tiltGain: 120, panSign: 1, tiltSign: -1, visMin: 0.5 },
+    // Finger mode lifts: forward high-step pose (knee from wkF highest-foot frame).
+    // Front shoulders (neutral +30) mirror forward to 0; back shoulders have neutral -30
+    // and wkF -59 is already forward, so keep -59. InstinctNybble.h, 44 frames.
+    fingerLift: [
+      { 8: 0, 12: 17 }, // mirror of frame 36 front shoulder
+      { 9: 0, 13: 17 }, // frame 14
+      { 10: -59, 14: -11 }, // frame 1 (back neutral -30; -59 is forward)
+      { 11: -59, 15: -11 }, // frame 23
+    ],
+  },
+  bittle: {
+    id: "bittle",
+    label: "Bittle",
+    models: ["Bittle"], // NyBoard firmware, OpenCat.h BITTLE branch (Bittle RN is the arm variant)
+    // Head pan (joint 0) and legs; Bittle has no head tilt joint.
+    jointIds: [0, 8, 9, 10, 11, 12, 13, 14, 15],
+    neutral: [0, 30, 30, 30, 30, 30, 30, 30, 30], // balance/up, InstinctBittle.h
+    limits: [ // angleLimit[], src/OpenCat.h BITTLE branch
+      [-120, 120],
+      [-200, 80], [-200, 80], [-80, 200], [-80, 200],
+      [-80, 200], [-80, 200], [-80, 200], [-80, 200],
+    ],
+    gaitJoints: [8, 9, 10, 11],
+    gaitSigns: [1, 1, 1, 1], // unverified on hardware
+    modes: ["finger"],
+    standCmd: { token: "k", params: ["up"], label: "kup" },
+    imitation: null,
+    initCmds: [], // g, G and z are toggles on this firmware: send nothing
+    // Finger mode: pan only (left/right); the firmware has no head tilt joint to drive.
+    fingerHead: { panJoint: 0, tiltJoint: null, panGain: 60, rollGain: 1, tiltGain: 120, panSign: 1, tiltSign: 1, visMin: 0.5 },
+    // Finger mode lifts: forward high-step pose (knee from wkF highest-foot frame,
+    // shoulder mirrored forward of neutral). InstinctBittle.h, 39 frames.
+    fingerLift: [
+      { 8: -6, 12: 4 }, // mirror of frame 31 shoulder
+      { 9: -8, 13: 8 }, // frame 11
+      { 10: -6, 14: 2 }, // frame 37
+      { 11: -6, 15: 2 }, // frame 18
+    ],
+  },
+  bittleX: {
+    id: "bittleX",
+    label: "Bittle X",
+    models: ["Bittle X", "Bittle X+Arm", "Bittle X+VT"], // OpenCatEsp32-Quadruped-Robot, OpenCat.h BITTLE build
+    // Head pan (joint 0) and legs; no head tilt joint.
+    jointIds: [0, 8, 9, 10, 11, 12, 13, 14, 15],
+    neutral: [0, 30, 30, 30, 30, 30, 30, 30, 30], // balance/up, InstinctBittleESP.h
+    limits: [ // angleLimit[], src/OpenCat.h BITTLE branch (OpenCatEsp32)
+      [-120, 120],
+      [-200, 80], [-200, 80], [-80, 200], [-80, 200],
+      [-80, 200], [-80, 200], [-80, 200], [-80, 200],
+    ],
+    gaitJoints: [8, 9, 10, 11],
+    gaitSigns: [1, 1, 1, 1], // unverified on hardware
+    modes: ["finger"],
+    standCmd: { token: "k", params: ["up"], label: "kup" },
+    imitation: null,
+    initCmds: [{ token: "g", params: ["b"], label: "gb" }],
+    // Finger mode: pan only (left/right).
+    fingerHead: { panJoint: 0, tiltJoint: null, panGain: 60, rollGain: 1, tiltGain: 120, panSign: 1, tiltSign: 1, visMin: 0.5 },
+    // Finger mode lifts: forward high-step pose (knee from wkF highest-foot frame,
+    // shoulder mirrored forward of neutral). InstinctBittleESP.h, 116 frames.
+    fingerLift: [
+      { 8: -10, 12: 3 }, // mirror of frame 91 shoulder
+      { 9: -10, 13: 3 }, // frame 33
+      { 10: -11, 14: -2 }, // frame 110
+      { 11: -11, 15: -2 }, // frame 53
+    ],
   },
 };
 
@@ -103,6 +185,27 @@ export function clampToProfile(profile, values) {
     const [lo, hi] = profile.limits ? profile.limits[i] : [-125, 125];
     return Math.round(Math.max(lo, -125, Math.min(hi, 125, v)));
   });
+}
+
+/**
+ * Gait values with the Finger-mode head pan/tilt written onto the profile's head joints.
+ * `head` is { pan, tilt } from headFollowAngles. A profile without fingerHead (Quaddle), or
+ * with tiltJoint null (Bittle), leaves those joints alone. Result is clamped/rounded.
+ */
+export function applyFingerHead(profile, values, head) {
+  const out = values.slice();
+  const hc = profile.fingerHead;
+  if (hc && head) {
+    if (hc.panJoint != null && head.pan != null) {
+      const i = profile.jointIds.indexOf(hc.panJoint);
+      if (i >= 0) out[i] = head.pan;
+    }
+    if (hc.tiltJoint != null && head.tilt != null) {
+      const i = profile.jointIds.indexOf(hc.tiltJoint);
+      if (i >= 0) out[i] = head.tilt;
+    }
+  }
+  return clampToProfile(profile, out);
 }
 
 /** The mode to use on this profile: the current one if allowed, else the other pose mode, else Finger. */
@@ -122,6 +225,24 @@ export function gaitValues(profile, deltas) {
   const v = profile.neutral.slice();
   profile.gaitJoints.forEach((id, k) => {
     v[profile.jointIds.indexOf(id)] += profile.gaitSigns[k] * deltas[k];
+  });
+  return clampToProfile(profile, v);
+}
+
+/**
+ * Finger-mode leg states: lifts = [LF, RF, RB, LB], each 0/false = ground (neutral)
+ * or 1/true = walking max-lift pose. Each leg's profile.fingerLift entry maps joint id →
+ * target angle; joints not listed stay at neutral. Clamped/rounded (no interpolation).
+ */
+export function fingerLiftValues(profile, lifts) {
+  const v = profile.neutral.slice();
+  (profile.fingerLift || []).forEach((targets, leg) => {
+    const on = !!(lifts && lifts[leg]);
+    if (!on) return;
+    for (const [idText, target] of Object.entries(targets)) {
+      const i = profile.jointIds.indexOf(Number(idText));
+      if (i >= 0) v[i] = target;
+    }
   });
   return clampToProfile(profile, v);
 }
@@ -335,6 +456,112 @@ export function thumbSpreadDeg(pts) {
   if (!na || !nb) return null;
   const c = Math.max(-1, Math.min(1, (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (na * nb)));
   return (Math.acos(c) * 180) / Math.PI;
+}
+
+/**
+ * Finger-mode bend ranges per leg channel [LF, RF, RB, LB], measured from
+ * finger-map.mov (both hands visible; MediaPipe 3D finger bend, degrees):
+ * left index, right index, right middle, left middle.
+ */
+export const FINGER_BEND_RANGES = [
+  { min: 15, max: 63 }, // LF: left index (measured 15.0–62.7)
+  { min: 6, max: 73 }, // RF: right index (measured 6.0–73.0)
+  { min: 14, max: 75 }, // RB: right middle (measured 14.6–74.7)
+  { min: 22, max: 72 }, // LB: left middle (measured 22.7–71.4)
+];
+
+/** Finger-mode leg state machine: two-position lift/ground with hysteresis + frame confirmation. */
+export const FINGER_LIFT_HYSTERESIS = {
+  liftFrac: 0.4, // bend ≥ min + 40% of range → lift candidate (finger bent down)
+  landFrac: 0.35, // bend ≤ min + 35% of range → ground candidate (finger straight/up)
+  confirmFrames: 3, // consecutive frames needed to switch
+};
+
+/** Absolute bend thresholds (degrees) derived from a per-leg range. */
+export function fingerLiftThresholds(range, cfg = FINGER_LIFT_HYSTERESIS) {
+  const span = range.max - range.min;
+  return { liftAt: range.min + cfg.liftFrac * span, landAt: range.min + cfg.landFrac * span };
+}
+
+/**
+ * Desired leg state from one bend sample: 1 = lifted (walking max-lift pose),
+ * 0 = on the ground (neutral). Inside the hysteresis band, or when the sample is
+ * missing, keep prevState.
+ */
+export function fingerLiftDesired(bend, range, prevState = 0, cfg = FINGER_LIFT_HYSTERESIS) {
+  const prev = prevState ? 1 : 0;
+  if (bend == null || Number.isNaN(bend) || !range) return prev;
+  const span = range.max - range.min;
+  if (!(span > 0)) return prev;
+  const t = (bend - range.min) / span;
+  if (t >= cfg.liftFrac - 1e-9) return 1;
+  if (t <= cfg.landFrac + 1e-9) return 0;
+  return prev;
+}
+
+/** Require `confirmFrames` consecutive frames of a different desired state before switching. */
+export function confirmFingerLiftState(
+  prevState,
+  desiredState,
+  count = 0,
+  confirmFrames = FINGER_LIFT_HYSTERESIS.confirmFrames
+) {
+  const prev = prevState ? 1 : 0;
+  const desired = desiredState ? 1 : 0;
+  if (desired === prev) return { state: prev, count: 0 };
+  const nextCount = (count || 0) + 1;
+  if (nextCount >= confirmFrames) return { state: desired, count: 0 };
+  return { state: prev, count: nextCount };
+}
+
+/** One frame of the per-leg state machine. */
+export function stepFingerLift(
+  prevState,
+  count,
+  bend,
+  range,
+  cfg = FINGER_LIFT_HYSTERESIS
+) {
+  const desired = fingerLiftDesired(bend, range, prevState, cfg);
+  return confirmFingerLiftState(prevState, desired, count, cfg.confirmFrames);
+}
+
+/**
+ * Finger control by pointing direction (screen/stage pixels): 0° = finger pointing straight up,
+ * 90° = horizontal, 180° = straight down. Used in Finger mode: READY requires fingers up;
+ * bending/pointing a finger down lifts the matching leg forward; pointing it up again grounds it.
+ */
+export const FINGER_DIRECTION_HYSTERESIS = {
+  upMaxDeg: 60, // tilt ≤ 60° from up → ground candidate
+  downMinDeg: 100, // tilt ≥ 100° from up → lift candidate
+  confirmFrames: 3,
+};
+
+export function fingerTiltDeg(wrist, tip, minPx = 12) {
+  if (!wrist || !tip) return null;
+  const dx = tip.x - wrist.x;
+  const dy = tip.y - wrist.y;
+  if (Math.hypot(dx, dy) < minPx) return null;
+  // atan2(|dx|, -dy): tip above wrist (dy < 0) → 0..90; below → 90..180.
+  return (Math.atan2(Math.abs(dx), -dy) * 180) / Math.PI;
+}
+
+export function fingerLiftDesiredFromDirection(tilt, prevState = 0, cfg = FINGER_DIRECTION_HYSTERESIS) {
+  const prev = prevState ? 1 : 0;
+  if (tilt == null || Number.isNaN(tilt)) return prev;
+  if (tilt <= cfg.upMaxDeg) return 0; // pointing up: ground
+  if (tilt >= cfg.downMinDeg) return 1; // bent/pointing down: lift forward
+  return prev;
+}
+
+export function stepFingerDirectionLift(
+  prevState,
+  count,
+  tilt,
+  cfg = FINGER_DIRECTION_HYSTERESIS
+) {
+  const desired = fingerLiftDesiredFromDirection(tilt, prevState, cfg);
+  return confirmFingerLiftState(prevState, desired, count, cfg.confirmFrames);
 }
 
 /** Tail angle from thumb spread: (spread − base, minus the deadzone) × gain, clamped to ±range. base = spread at READY. */
