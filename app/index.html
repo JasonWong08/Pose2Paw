@@ -1344,6 +1344,7 @@
     @media (prefers-reduced-motion: reduce) {
       .main { --windows-transition: 0ms; }
     }
+    #btnEyeWalk[hidden], #btnMirror[hidden] { display: none; }
     #btnMirror[aria-pressed="false"] { opacity: 0.55; text-decoration: line-through; }
   </style>
 </head>
@@ -1376,6 +1377,7 @@
         <button
           type="button"
           id="btnEyeWalk"
+          hidden
           aria-pressed="false"
           data-i18n-title="eyeWalkTitle"
           title="Body Follow mode: let the robot step toward or away from you"
@@ -7526,6 +7528,7 @@
       btn.setAttribute("aria-pressed", on ? "true" : "false");
       btn.classList.toggle("active", on);
       btn.disabled = trackMode !== "eye";
+      btn.hidden = trackMode !== "eye"; // Step is Body Follow only
     }
 
     function toggleEyeWalk() {
