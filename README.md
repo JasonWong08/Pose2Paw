@@ -56,7 +56,7 @@ Each hand drives the legs on its own side. Bend and straighten your fingers in r
 - The robot's head moves like your reflection.
 - On screen, the app marks your head with a line between your ears and a ring on your nose, and colours your left thumb orange.
 - If your face or thumb drops out of view, the head or tail holds still; your fingers keep driving the legs.
-- Press **🧍 Stand** to get the robot back in its standing position; do the start step again to take control.
+- Press **🧍 Stand** to get the robot back in its standing position (you may need to press it a few times, see Troubleshooting); do the start step again to take control.
 - Press **🪞 Mirror** to switch mirroring off: the head and tail then turn the same way you do instead of like your reflection. The setting is kept after a reload.
 - Press **🙂 Head & tail** (classic Nybble and the Bittle family: **🙂 Head**) to switch head and tail following off: they stay centred, the legs keep following, and Finger Tracking pairs on your hands alone. The setting is kept after a reload.
 - The head and tail settings are first guesses. If they move the wrong way or too little, see Troubleshooting.
@@ -91,7 +91,7 @@ The robot reacts to where you are: its eyes follow you, it leans toward you, and
 3. Make sure the page opens in **Chrome**. Click **Open Camera** and allow camera access.
 4. Connect your robot (next section), then follow the on-screen prompts to get ready.
 5. Give the robot room so it can't walk off the table. A long rectangular box makes a good track.
-6. **🧍 Stand** gets the robot back in its standing position at any time: use it when a session leaves the legs (or the head and tail) in an odd pose, or before the next person takes over. It also pauses tracking, so the robot stays standing until you do the start step again.
+6. **🧍 Stand** gets the robot back in its standing position at any time: use it when a session leaves the legs (or the head and tail) in an odd pose, or before the next person takes over. It also pauses tracking, so the robot stays standing until you do the start step again. Because of a known bug, you may need to press it a few times.
 
 Web files live under **`app/`** so you do not double-click `index.html` by mistake. Keep the server window open while demoing.
 
@@ -122,6 +122,7 @@ After connecting, check the **Robot** menu. On USB and Bluetooth the app asks th
 - **Finger Tracking won't get ready or stops responding:** cover the camera with your finger for about 2 seconds. Losing the hands restarts the ready step; then hold both hands up again.
 - **Finger Tracking waits with "Head not found":** face the camera with both ears in view, or press **🙂 Head** (**🙂 Head & tail**) to pair on your hands alone.
 - **The robot's head or Nybble Q's tail moves the wrong way, or too little:** flip `panSign`, `tiltSign` or `tailSign`, or change the gains, in `app/robot-profiles.js`, then reload the page.
+- **🧍 Stand doesn't fully stand the robot:** press it a few more times. Some legs can stay off the standing pose after the first press; this is a known bug ([#7](https://github.com/PetoiCamp/Pose2Paw/issues/7)).
 - **Robot heads for the edge:** give it more room, or run it inside a long rectangular box. With **Step** on in Body Follow, put a barrier at the table edge first.
 
 ## Two players, two robots
