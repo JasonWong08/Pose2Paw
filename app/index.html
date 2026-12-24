@@ -1793,6 +1793,9 @@
         expandMotion: "Waiting for stretch calibration",
         raiseArmsPrompt: "Fully extend arms and legs,\nraise elbows above shoulders",
         peacePrompt: "Raise both hands\nIndex and middle pointing up",
+        peacePromptHead: "Face the camera and raise both hands\nIndex and middle pointing up",
+        headIllegalFinger: "Head not found!\nFace the camera; keep your head and both hands in frame",
+        "readyFlash-finger-head": "Start moving your fingers and head!\nFingers → legs · Head → head",
         getReadyN: "Keep your pose steady\n{n}",
         readyFlash: "Start moving",
         "readyFlash-finger": "Start moving your fingers!\nIndex → front legs · Middle → back legs",
@@ -2005,6 +2008,9 @@
         expandMotion: "等待舒展标定",
         raiseArmsPrompt: "使双臂和双腿充分舒展，\n双肘抬过肩",
         peacePrompt: "举起双手\n食指与中指朝上",
+        peacePromptHead: "面向镜头并举起双手\n食指与中指朝上",
+        headIllegalFinger: "未识别头部！\n请面向镜头，让头部和双手都在画面中",
+        "readyFlash-finger-head": "开始移动手指和头部！\n手指 → 腿 · 头 → 头",
         getReadyN: "Keep your pose steady\n{n}",
         readyFlash: "Start moving",
         "readyFlash-finger": "Start moving your fingers!\nIndex → front legs · Middle → back legs",
@@ -6861,14 +6867,18 @@
         `mode=finger  hands=${handCount}  robots=${controlLayout.robotCount}`
       );
 
+      const followHead = !!activeProfile().fingerHead;
+      const headSeen = !!(fingerHeadPts && now - fingerHeadPts.t < FINGER_HEAD_STALE_MS);
       if (asg && asg.isController) {
         updateReadyGateState(st.readyGate, sample, now, {
           label: "Hands",
-          isLegal: (s) => !!(s && s.legal),
+          // Nybble Q head follow: pairing also needs the head; once controlling, the hands are enough
+          // (a lost head just holds its last angle).
+          isLegal: (s) => !!(s && s.legal) && (!followHead || st.readyGate.phase === READY_PHASE.CONTROLLING || headSeen),
           isArmed: (s) => !!(s && s.peace),
-          illegalText: () => t("handsIllegal"),
-          armedText: () => t("peacePrompt"),
-          readyFlashText: () => t("readyFlash-finger"),
+          illegalText: () => t(followHead && sample.legal && !headSeen ? "headIllegalFinger" : "handsIllegal"),
+          armedText: () => t(followHead ? "peacePromptHead" : "peacePrompt"),
+          readyFlashText: () => t(followHead ? "readyFlash-finger-head" : "readyFlash-finger"),
           persistReadyFlash: true,
           illegalResetMs: FINGER_ILLEGAL_RESET_MS,
           onHardReset: () => {
@@ -6900,7 +6910,7 @@
           !!st.readyGate.legal &&
           st.readyGate.illegalSince == null;
         const statusHint = !st.readyGate.legal
-          ? t("handsIllegal").split("\n")[0] + " · hold"
+          ? t(followHead && sample.legal && !headSeen ? "headIllegalFinger" : "handsIllegal").split("\n")[0] + " · hold"
           : t("waitReady") + " · " + (st.readyGate.prompt || st.readyGate.phase);
         const queueKey =
           controlLayout.mode === "sync"
