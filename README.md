@@ -25,6 +25,8 @@ Stand in front of the webcam. Your left and right elbows and knees map to the ro
 
 For Nybble Q and classic Nybble, which use it in place of Elbow & Knee Tracking. Your head turns and tilts the robot's head, your arms move its front legs, and twisting your torso moves its back legs. Ported from [OpenCat-Imitation](https://github.com/PetoiCamp/OpenCat-Imitation).
 
+To start, stand or sit facing the camera with your head, shoulders and hips in view (knees aren't needed). When the app has found your head it draws a ring around it. Then raise both elbows above your shoulders and hold through 3-2-1.
+
 ### 3. Finger Tracking
 
 Built for crowded events, where several people in view confuse full-body tracking. Hold both hands up: index fingers drive the front legs, middle fingers the back legs, and each hand controls its own side. With the right timing and amplitude, Quaddle can walk, trot or bound.
@@ -49,6 +51,7 @@ The robot reacts to where you are: its eyes follow you, it leans toward you, and
 3. Make sure the page opens in **Chrome**. Click **Open Camera** and allow camera access.
 4. Connect your robot (next section), then follow the on-screen prompts to get ready.
 5. Give the robot room so it can't walk off the table. A long rectangular box makes a good track.
+6. **🧍 Stand** puts the robot back in its standing pose at any time. Control resumes after you do the start step again.
 
 Web files live under **`app/`** so you do not double-click `index.html` by mistake. Keep the server window open while demoing.
 
