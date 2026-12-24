@@ -2560,6 +2560,12 @@
       return Math.abs(Math.atan2(torsoDx, torsoDy)) <= (55 * Math.PI) / 180;
     }
 
+    /** Upper Body while controlling: both shoulders still in view (the person is still there). */
+    function isUpperBodyTracked(pts) {
+      const ls = pts && pts[POSE.LEFT_SHOULDER], rs = pts && pts[POSE.RIGHT_SHOULDER];
+      return !!(ls && rs && ls.vis >= VIS_MIN && rs.vis >= VIS_MIN);
+    }
+
     /** Landmarks Upper Body uses (OpenCat-Imitation); drawn instead of the full skeleton. */
     const UPPER_BODY_POINTS = [
       POSE.NOSE, POSE.LEFT_SHOULDER, POSE.RIGHT_SHOULDER, POSE.LEFT_ELBOW, POSE.RIGHT_ELBOW,
@@ -4839,7 +4845,17 @@
       seatHoldUntil = performance.now() + PREPARE_MS;
       addConsoleMessage("Upper Body: sitting up (prepare)", "good");
       (async () => {
+        // Gyro balance off right before sitting up: a rest (d) since connect turns it back on
+        // (serial log 2026-12-23 21:14:21: d, then G), and gyro corrections fight the sitting pose.
         if (profile.gyroToggle) await turnGyroOffByToggle(profile.gyroToggle);
+        else if (profile.gyroOffCmd) {
+          const g = profile.gyroOffCmd;
+          try {
+            await sendRobotCommand(encodeCommand(g.token, g.params), { token: g.token, timeoutMs: 800, robotIds });
+          } catch (e) {
+            addConsoleMessage(g.label + ": " + (e.message || e), "warn");
+          }
+        }
         // control.py:101 also sends a C blue flash. Not sent: on Nybble Q without the RGB ultrasonic module,
         // C stopped the robot from answering for about 24 s (serial log 2026-12-23 21:00:18 → 21:00:42).
         const steps = [
@@ -6180,7 +6196,12 @@
         if (asg && asg.isController) {
           updateReadyGateState(st.readyGate, person.pts, now, {
             label: "P" + person.trackId,
-            isLegal: isLegalPose,
+            // Upper Body: the head must be found to pair; once controlling, shoulders are enough,
+            // so a boxing guard over the face doesn't hold commands (control.py never holds; each
+            // angle just keeps its last value while its points are hidden).
+            isLegal: upper
+              ? (pts) => (st.readyGate.phase === READY_PHASE.CONTROLLING ? isUpperBodyTracked(pts) : isLegalUpperBody(pts))
+              : isLegalPose,
             illegalText: () => t(illegalKey),
             armedText: upper ? () => t("raiseArmsPromptUpper") : undefined,
             readyFlashText: () => t(upper ? "readyFlash-upper" : "readyFlash-body"),

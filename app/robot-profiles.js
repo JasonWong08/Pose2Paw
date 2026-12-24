@@ -65,6 +65,7 @@ export const ROBOT_PROFILES = {
     // gb turns the IMU reactions off (pushed → wkF/bkF, knocked → knock); a bare g would toggle.
     // No z: it toggles random mind, which is off by default.
     initCmds: [{ token: "g", params: ["b"], label: "gb" }],
+    gyroOffCmd: { token: "g", params: ["b"], label: "gb" }, // also sent before the Upper Body sit-up
   },
   nybble: {
     id: "nybble",
