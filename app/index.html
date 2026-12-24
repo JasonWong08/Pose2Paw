@@ -4831,9 +4831,12 @@
     /** Robots that have done the Upper Body sit-up (prepare) and have not stood up since. */
     const seatedRobots = new Set();
     let seatHoldUntil = 0;
+    /** Bumped on stand-up, so a sit-up still sending its poses stops. */
+    let seatGen = 0;
     /** Pause after each sit-up pose (unverified, tune on hardware), and the I stream's wait for all 5. */
     const SIT_UP_FRAME_MS = 600;
-    const PREPARE_MS = 5 * SIT_UP_FRAME_MS + 800; // + the gyro-off command before the poses
+    /** After the last pose: let the robot settle in the sitting pose before tracking moves it (unverified). */
+    const SIT_UP_SETTLE_MS = 1000;
 
     function upperBodyTargets(robotIds) {
       const ids = connectedRobotsOrdered().map((r) => r.id);
@@ -4844,7 +4847,8 @@
     function seatRobots(ids, robotIds) {
       const profile = activeProfile();
       for (const id of ids) seatedRobots.add(id);
-      seatHoldUntil = performance.now() + PREPARE_MS;
+      seatHoldUntil = Infinity; // until the last pose is sent and has settled (set below)
+      const gen = ++seatGen;
       addConsoleMessage("Upper Body: sitting up (prepare)", "good");
       (async () => {
         // Gyro balance off right before sitting up: a rest (d) since connect turns it back on
@@ -4864,6 +4868,7 @@
         // after K hung Nybble Q in 3 of 3 runs (needs a power cycle). Finger mode's I stream works.
         const frames = sitUpFrames(profile);
         for (let f = 0; f < frames.length; f++) {
+          if (gen !== seatGen) return; // stood up (Stand, mode or robot change) mid sit-up
           try {
             await sendRobotCommand(encodeCommand("I", frames[f]), { token: "I", timeoutMs: 300, robotIds });
           } catch (e) {
@@ -4871,7 +4876,10 @@
           }
           await new Promise((r) => setTimeout(r, SIT_UP_FRAME_MS));
         }
-        addConsoleMessage("Sent prepare as " + frames.length + " I poses", "good");
+        if (gen !== seatGen) return;
+        // Tracking starts only now: a fixed wait ran out before pose 4 and the robot fell (2026-12-23 21:27:12).
+        seatHoldUntil = performance.now() + SIT_UP_SETTLE_MS;
+        addConsoleMessage("Sent prepare as " + frames.length + " I poses; tracking in " + SIT_UP_SETTLE_MS + " ms", "good");
       })();
     }
 
@@ -4904,6 +4912,7 @@
       const ids = [...seatedRobots].filter((id) => connected.includes(id));
       seatedRobots.clear();
       seatHoldUntil = 0;
+      seatGen++;
       if (!send || !ids.length) return;
       const c = activeProfile().standCmd;
       sendRobotCommand(encodeCommand(c.token, c.params), { token: c.token, timeoutMs: 3000 })
