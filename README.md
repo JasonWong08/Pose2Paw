@@ -15,19 +15,23 @@ A hands-on physical AI demo for classrooms, makerspaces and exhibitions, by [Pet
 | [Quaddle's First Field Test: Robot Dog Learning from Kids](https://youtu.be/JRcUbzh_atc?t=6) | Kids at the Silicon Valley Robotics Fair make Quaddle copy their moves, no instructions needed. |
 | [Finger-Controlled Mini Robot Dog at Maker Faire Bay Area](https://youtube.com/shorts/2mOocKeKqsA?t=9) | A kid learns "magic fingers" at a crowded booth. |
 
-## Three ways to control the robot
+## Four ways to control the robot
 
 ### 1. Elbow & Knee Tracking (full body)
 
 Stand in front of the webcam. Your left and right elbows and knees map to the robot's four leg joints. The app reads each limb's 3D angle from the side (sagittal pitch), not its flat angle on the camera image. Moving your limbs in the right rhythm makes the robot walk, which turns gait coordination into something you feel, not a formula.
 
-### 2. Finger Tracking
+### 2. Upper Body Tracking (Nybble family)
+
+For Nybble Q and classic Nybble, which use it in place of Elbow & Knee Tracking. Your head turns and tilts the robot's head, your arms move its front legs, and twisting your torso moves its back legs. Ported from [OpenCat-Imitation](https://github.com/PetoiCamp/OpenCat-Imitation).
+
+### 3. Finger Tracking
 
 Built for crowded events, where several people in view confuse full-body tracking. Hold both hands up: index fingers drive the front legs, middle fingers the back legs, and each hand controls its own side. With the right timing and amplitude, Quaddle can walk, trot or bound.
 
 [![Two hands make V signs in front of a webcam: index fingers move Quaddle's front legs and middle fingers its back legs; then visitors at an event steer Quaddle along a cardboard box track](media/finger-tracking.gif)](https://youtu.be/kbk8TnLfSDU)
 
-### 3. Body Follow
+### 4. Body Follow
 
 The robot reacts to where you are: its eyes follow you, it leans toward you, and with **Step** turned on it walks toward you as you approach and backs away as you retreat. Needs current robot firmware; the in-app Help has a pre-demo check.
 
@@ -115,26 +119,26 @@ Physical AI is AI that perceives the real world and acts in it through a body. H
   neutral: [...],                // resting angle per jointIds entry
   limits: [[lo, hi], ...] | null,// per jointIds entry; null = ±125 only
   gaitJoints: [a, b, c, d],      // joints driven by the 4-value gait output [L-Elbow, R-Elbow, R-Knee, L-Knee]
-                                 //   (Finger mode, and Elbow & Knee mode when poseMapping is "stretch")
-  poseMapping: "stretch" | "imitation", // Elbow & Knee mode controller (a POSE_CONTROLLERS key)
+                                 //   (Finger mode and Elbow & Knee mode)
+  gaitSigns: [1, 1, 1, 1],       // ±1 per gaitJoints entry; -1 reverses that leg's swing
+  modes: ["elbow", "upper", "finger", "eye"], // allowed tracking modes (TRACK_MODES); others are greyed out
   imitation: { headTiltOffset, backShoulder, backKneeBase, backKneeSpineDiv } | null,
   initCmds: [{ token, params, label }], // sent after connect
-  bodyFollow: true | false,      // Body Follow mode allowed
 }
 ```
 
 2. Use the firmware's exact `MODEL` string in `models`, from its `OpenCat.h`. The app sends `?` on USB and Bluetooth connect and picks the profile from the reply. Over Wi-Fi, pick it in the Robot menu.
 3. Run `node --test tests/`. The schema test checks every entry.
-4. If the robot needs a new Elbow & Knee mapping, add a function to `POSE_CONTROLLERS` in `app/index.html` and name it in `poseMapping`. `"stretch"` (Quaddle) and `"imitation"` (Nybble Q) exist so far. `"imitation"` needs `jointIds` to be exactly `[0, 1, 8, 9, 10, 11, 12, 13, 14, 15]`, and its arm and neck offsets (60, 75) are Nybble's and are written into `app/robot-profiles.js`. A robot with other joints or offsets (Bittle X, for example) needs its own mapping or more `imitation` constants.
+4. If the robot needs a new body-pose mapping, add a mode to `TRACK_MODES` in `app/robot-profiles.js`, a controller for it to `POSE_CONTROLLERS` in `app/index.html`, a button to the mode dial, and the mode to the profile's `modes`. `"elbow"` (Quaddle) and `"upper"` (Nybble Q, Nybble) exist so far. `"upper"` needs `jointIds` to be exactly `[0, 1, 8, 9, 10, 11, 12, 13, 14, 15]`, and its arm and neck offsets (60, 75) are Nybble's and are written into `app/robot-profiles.js`. A robot with other joints or offsets (Bittle X, for example) needs its own mapping or more `imitation` constants.
 5. Add a test block for the robot in `tests/robot-profiles.test.mjs`.
 
-In Finger mode and in `"stretch"` mapping, each of the 4 `gaitJoints` swings ±25° around its `neutral` value, so pick `neutral` as the centre of the motion you want.
+In Finger mode and in Elbow & Knee mode, each of the 4 `gaitJoints` swings ±25° around its `neutral` value, so pick `neutral` as the centre of the motion you want.
 
 ## FAQ
 
 **Do I need to write code?** No. Open the page, connect the robot and move.
 
-**Which robots does it work with?** [Quaddle](https://www.petoi.com/pages/quaddle-educational-robot-kit?utm_source=github&utm_medium=readme&utm_campaign=camwalkinggame). The mapping is written for Quaddle's four leg joints, one per elbow and knee. **Nybble Q (experimental)** also works: in Elbow & Knee mode it moves the head, front legs and torso twist, ported from [OpenCat-Imitation](https://github.com/PetoiCamp/OpenCat-Imitation), and in Finger mode it moves the front legs. Body Follow is Quaddle-only. **Classic Nybble on the NyBoard (experimental)** works the same way, over USB or the NyBoard Bluetooth dongle. Bittle isn't supported yet, and we'd welcome a pull request that adds it (see "Adding a robot"). A good starting point is our earlier [OpenCat Imitation demo](https://docs.petoi.com/applications/opencat-imitation-tutorial), which had Nybble imitate human body movements ([code](https://github.com/PetoiCamp/OpenCat-Imitation)).
+**Which robots does it work with?** [Quaddle](https://www.petoi.com/pages/quaddle-educational-robot-kit?utm_source=github&utm_medium=readme&utm_campaign=camwalkinggame). The mapping is written for Quaddle's four leg joints, one per elbow and knee. **Nybble Q (experimental)** also works: in Upper Body mode it moves the head, front legs and torso twist, ported from [OpenCat-Imitation](https://github.com/PetoiCamp/OpenCat-Imitation), and in Finger mode index fingers move the front legs and middle fingers the back legs. Elbow & Knee and Body Follow are Quaddle-only. **Classic Nybble on the NyBoard (experimental)** works the same way, over USB or the NyBoard Bluetooth dongle. Bittle isn't supported yet, and we'd welcome a pull request that adds it (see "Adding a robot"). A good starting point is our earlier [OpenCat Imitation demo](https://docs.petoi.com/applications/opencat-imitation-tutorial), which had Nybble imitate human body movements ([code](https://github.com/PetoiCamp/OpenCat-Imitation)).
 
 **Which browsers work?** Chrome (it uses Web Serial and Web Bluetooth). We haven't tested other browsers.
 
