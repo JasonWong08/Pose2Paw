@@ -27,6 +27,14 @@ For Nybble Q and classic Nybble, which use it in place of Elbow & Knee Tracking.
 
 To start, stand or sit facing the camera with your head, shoulders and hips in view (knees aren't needed). When the app has found your head it draws a ring around it. Then raise both elbows above your shoulders and hold through 3-2-1.
 
+At READY, Nybble sits up on its back legs, as in the original. Its back legs stay its base, while its head, front legs and spine follow you. The app sends the original's `prepare` skill, turns gyro balance off, and flashes the eyes blue. Like the original, it flips your image first, so the robot moves like your reflection. **🧍 Stand**, or leaving the mode, stands it back up.
+
+Porting notes. These follow `control.py`: 3D landmarks, confidence 0.5, a 2° deadband per angle, and sending only when the angles change by more than 3 overall. These differ from it:
+- the head-tilt deadband compares tilt with tilt (the original compares it with pan);
+- angles are clamped to the firmware limits;
+- one person is paired per robot;
+- the pose model is MediaPipe `lite` (the original defaults to BlazePose `heavy`).
+
 ### 3. Finger Tracking
 
 Built for crowded events, where several people in view confuse full-body tracking. Hold both hands up: index fingers drive the front legs, middle fingers the back legs, and each hand controls its own side. With the right timing and amplitude, Quaddle can walk, trot or bound.
