@@ -2225,10 +2225,10 @@
       );
       if (changed && source === "menu") {
         // Already connected: the new robot's init commands (Quaddle: z1, gb) would otherwise wait for a reconnect.
-        if (typeof transport !== "undefined" && transport && transport.isConnected()) {
-          sendConnectInitCmds({ serial: true, detect: false });
-        } else if (typeof petoiPool !== "undefined" && petoiPool) {
-          for (const ip of petoiPool.list()) sendConnectInitCmds({ ip });
+        // Same robots the joint commands go to: with USB and Wi-Fi both open, USB is only a monitor.
+        for (const r of connectedRobotsOrdered()) {
+          if (r.via === "ws") sendConnectInitCmds({ ip: r.ip });
+          else sendConnectInitCmds({ serial: true, detect: false });
         }
       }
     }
