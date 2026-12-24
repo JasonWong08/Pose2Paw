@@ -1,6 +1,6 @@
 # Pose2Paw: Control Petoi Robot Dogs and Cats With Your Body, Fingers or Face (Physical AI Demo)
 
-**Webcam pose control for Petoi robots built on [OpenCat](https://github.com/PetoiCamp/OpenCat): the Quaddle robot dog, the [Nybble Q](https://www.petoi.com/products/petoi-nybble-q-robot-cat?utm_source=github&utm_medium=readme&utm_campaign=pose2paw) and classic Nybble robot cats and the Bittle, Bittle X and Bittle X+Arm robot dogs, running in your browser.** On Quaddle, your elbows and knees (or two fingers on each hand) drive the four leg joints in real time, so you can make it walk, trot, bound and race. On the Nybble and Bittle robots, your fingers drive the legs and the robot's head follows yours; on Nybble Q your left thumb also swings its tail. Connect by Bluetooth, USB or Wi-Fi. No robot code, no controller, no cloud: the computer vision runs on your own computer.
+**Webcam pose control for Petoi robots built on [OpenCat](https://github.com/PetoiCamp/OpenCat): the Quaddle robot dog, the [Nybble Q](https://www.petoi.com/products/petoi-nybble-q-robot-cat?utm_source=github&utm_medium=readme&utm_campaign=pose2paw) and classic Nybble robot cats and the Bittle, Bittle X and Bittle X+Arm robot dogs, running in your browser.** On Quaddle, your elbows and knees (or two fingers on each hand) drive the four leg joints in real time, so you can make it walk, trot, bound and race. On the Nybble and Bittle robots, your fingers drive the legs and the robot's head (on Bittle X+Arm, its arm) follows yours; on Nybble your left thumb also swings its tail. Connect by Bluetooth, USB or Wi-Fi. No robot code, no controller, no cloud: the computer vision runs on your own computer.
 
 A hands-on physical AI demo for classrooms, makerspaces and exhibitions, by [Petoi](https://www.petoi.com/?utm_source=github&utm_medium=readme&utm_campaign=pose2paw).
 
@@ -21,8 +21,8 @@ The modes are listed in the order of the mode dial at the top left of the app.
 
 | Mode | Quaddle | Nybble Q / classic Nybble | Bittle / Bittle X | Bittle X+Arm |
 |---|---|---|---|---|
-| Finger Tracking | ✓ legs | ✓ legs, head (left/right + up/down), tail on Nybble Q | ✓ legs, head (left/right only) | ✓ legs |
-| Finger Step | — (not tested) | ✓ legs, head (left/right + up/down), tail on Nybble Q | ✓ legs, head (left/right only) | ✓ legs |
+| Finger Tracking | ✓ legs | ✓ legs, head (left/right + up/down), tail | ✓ legs, head (left/right only) | ✓ legs, arm (left/right) |
+| Finger Step | — (not tested) | ✓ legs, head (left/right + up/down), tail | ✓ legs, head (left/right only) | ✓ legs, arm (left/right) |
 | Elbow & Knee Tracking | ✓ | — | — | — |
 | Body Follow | ✓ | — | — | — |
 
@@ -30,7 +30,7 @@ The mode buttons for modes the selected robot doesn't support are greyed out.
 
 ### 1. Finger Tracking (all robots)
 
-Made for crowded events, where several people in view confuse full-body tracking. The app watches only your hands, plus your face on robots with a head (Nybble Q, classic Nybble, Bittle and Bittle X). One person plays at a time.
+Made for crowded events, where several people in view confuse full-body tracking. The app watches only your hands, plus your face on the Nybble and Bittle robots. One person plays at a time.
 
 [![Two hands make V signs in front of a webcam: index fingers move Quaddle's front legs and middle fingers its back legs; then visitors at an event steer Quaddle along a cardboard box track](media/finger-tracking.gif)](https://youtu.be/kbk8TnLfSDU)
 
@@ -38,16 +38,14 @@ Made for crowded events, where several people in view confuse full-body tracking
 
 **What moves what:**
 
-| You move | Quaddle | Nybble Q | Classic Nybble | Bittle / Bittle X | Bittle X+Arm |
-|---|---|---|---|---|---|
-| Index fingers | front legs | front legs | front legs | front legs | front legs |
-| Middle fingers | back legs | back legs | back legs | back legs | back legs |
-| Head: turn left or right | — | head turns | head turns | head turns | — |
-| Head: look up or down | — | head nods | head nods | — | — |
-| Head: tilt toward a shoulder | — | head turns a little that way | head turns a little that way | head turns a little that way | — |
-| Left thumb: out or tucked in | — | tail swings | — | — | — |
-
-Bittle X+Arm: the app drives its legs only and never moves the arm.
+| You move | Quaddle | Nybble Q / classic Nybble | Bittle / Bittle X | Bittle X+Arm |
+|---|---|---|---|---|
+| Index fingers | front legs | front legs | front legs | front legs |
+| Middle fingers | back legs | back legs | back legs | back legs |
+| Head: turn left or right | — | head turns | head turns | arm turns |
+| Head: look up or down | — | head nods | — | — |
+| Head: tilt toward a shoulder | — | head turns a little that way | head turns a little that way | arm turns a little that way |
+| Left thumb: out or tucked in | — | tail swings | — | — |
 
 Each hand drives the legs on its own side. Bend and straighten your fingers in rhythm and the robot walks, trots or bounds.
 
@@ -58,7 +56,7 @@ Each hand drives the legs on its own side. Bend and straighten your fingers in r
 - If your face or thumb drops out of view, the head or tail holds still; your fingers keep driving the legs.
 - Press **🧍 Stand** to get the robot back in its standing position (you may need to press it a few times, see Troubleshooting); do the start step again to take control.
 - Press **🪞 Mirror** to switch mirroring off: the head and tail then turn the same way you do instead of like your reflection. The setting is kept after a reload.
-- Press **🙂 Head & tail** (classic Nybble and the Bittle family: **🙂 Head**) to switch head and tail following off: they stay centred, the legs keep following, and Finger Tracking pairs on your hands alone. The setting is kept after a reload.
+- Press **🙂 Head & tail** (the Bittle family: **🙂 Head**) to switch head and tail following off: they stay centred, the legs keep following, and Finger Tracking pairs on your hands alone. The setting is kept after a reload.
 - The head and tail settings are first guesses. If they move the wrong way or too little, see Troubleshooting.
 
 ### 2. Finger Step (Nybble Q, classic Nybble, Bittle, Bittle X, Bittle X+Arm)
@@ -120,7 +118,7 @@ After connecting, check the **Robot** menu. On USB and Bluetooth the app asks th
 
 - **Finger Tracking won't get ready or stops responding:** cover the camera with your finger for about 2 seconds. Losing the hands restarts the ready step; then hold both hands up again.
 - **Finger Tracking waits with "Head not found":** face the camera with both ears in view, or press **🙂 Head** (**🙂 Head & tail**) to pair on your hands alone.
-- **The robot's head or Nybble Q's tail moves the wrong way, or too little:** flip `panSign`, `tiltSign` or `tailSign`, or change the gains, in `app/robot-profiles.js`, then reload the page.
+- **The robot's head or Nybble's tail moves the wrong way, or too little:** flip `panSign`, `tiltSign` or `tailSign`, or change the gains, in `app/robot-profiles.js`, then reload the page.
 - **🧍 Stand doesn't fully stand the robot:** press it a few more times. Some legs can stay off the standing pose after the first press; this is a known bug ([#7](https://github.com/PetoiCamp/Pose2Paw/issues/7)).
 - **Robot heads for the edge:** give it more room, or run it inside a long rectangular box. With **Step** on in Body Follow, put a barrier at the table edge first.
 
@@ -191,7 +189,7 @@ In Elbow & Knee mode, each of the 4 `gaitJoints` swings ±25° around its `neutr
 
 **Do I need to write code?** No. Open the page, connect the robot and move.
 
-**Which robots does it work with?** [Quaddle](https://www.petoi.com/pages/quaddle-educational-robot-kit?utm_source=github&utm_medium=readme&utm_campaign=pose2paw) gets every mode; Elbow & Knee and Body Follow are written for its four leg joints, one per elbow and knee. The other robots get Finger Tracking and Finger Step: **[Nybble Q](https://www.petoi.com/products/petoi-nybble-q-robot-cat?utm_source=github&utm_medium=readme&utm_campaign=pose2paw)** (legs, head and tail), **classic Nybble** on the NyBoard (legs and head, no tail; USB or the PetoiBLE dongle), **Bittle** and **Bittle X** (legs and left/right head turning) and **Bittle X+Arm** (legs only). The Nybble Q profile in `app/robot-profiles.js` is the closest example to copy. (Our earlier [OpenCat Imitation demo](https://docs.petoi.com/applications/opencat-imitation-tutorial), which had Nybble imitate human body movements, is legacy code and no longer maintained.)
+**Which robots does it work with?** [Quaddle](https://www.petoi.com/pages/quaddle-educational-robot-kit?utm_source=github&utm_medium=readme&utm_campaign=pose2paw) gets every mode; Elbow & Knee and Body Follow are written for its four leg joints, one per elbow and knee. The other robots get Finger Tracking and Finger Step: **[Nybble Q](https://www.petoi.com/products/petoi-nybble-q-robot-cat?utm_source=github&utm_medium=readme&utm_campaign=pose2paw)** and **classic Nybble** on the NyBoard (legs, head and tail; classic Nybble connects by USB or the PetoiBLE dongle), **Bittle** and **Bittle X** (legs and left/right head turning) and **Bittle X+Arm** (legs, and the arm turns left/right with your head). The Nybble Q profile in `app/robot-profiles.js` is the closest example to copy. (Our earlier [OpenCat Imitation demo](https://docs.petoi.com/applications/opencat-imitation-tutorial), which had Nybble imitate human body movements, is legacy code and no longer maintained.)
 
 **Which browsers work?** Chrome (it uses Web Serial and Web Bluetooth). We haven't tested other browsers.
 

@@ -716,19 +716,26 @@ test("headTailFollow: on → unchanged; off → head null (gait values, centred)
   assert.deepEqual(applyFingerHead(P, vals, null), applyFingerHead(P, vals, { pan: null, tilt: null }));
 });
 
-test("Bittle X+Arm: own profile, legs only — joint 0 (the arm on that build) is never sent", () => {
+test("Bittle X+Arm: own profile; the arm (joint 0) follows the head left/right like Bittle X's head", () => {
   const A = ROBOT_PROFILES.bittleXArm;
+  const BXp = ROBOT_PROFILES.bittleX;
   assert.ok(A, "bittleXArm profile");
   assert.equal(profileIdFromReply("Bittle X+Arm\n"), "bittleXArm");
   assert.equal(profileFromBanner("Petoi Bittle X+Arm B01_260101"), "bittleXArm");
   assert.equal(profileIdFromReply("Bittle X\n"), "bittleX");
-  assert.ok(!ROBOT_PROFILES.bittleX.models.includes("Bittle X+Arm"));
-  assert.ok(!A.jointIds.includes(0));
-  assert.equal(A.fingerHead, null);
-  assert.equal(A.neutral.length, A.jointIds.length);
-  assert.equal(A.limits.length, A.jointIds.length);
-  assert.deepEqual(A.gaitJoints, ROBOT_PROFILES.bittleX.gaitJoints);
-  assert.deepEqual(A.modes, ROBOT_PROFILES.bittleX.modes);
-  // Head follow can't reach joint 0: the sent joints are the profile's jointIds.
-  assert.deepEqual(applyFingerHead(A, A.neutral, { pan: 40, tilt: null }), A.neutral);
+  assert.ok(!BXp.models.includes("Bittle X+Arm"));
+  assert.deepEqual(A.jointIds, BXp.jointIds);
+  assert.deepEqual(A.fingerHead, BXp.fingerHead);
+  assert.deepEqual(A.gaitJoints, BXp.gaitJoints);
+  assert.deepEqual(A.modes, BXp.modes);
+  // Head pan reaches joint 0 (the arm).
+  const out = applyFingerHead(A, A.neutral, { pan: 40, tilt: null });
+  assert.equal(out[A.jointIds.indexOf(0)], 40);
+});
+
+test("Classic Nybble: same head and tail follow as Nybble Q (only the board and servos differ)", () => {
+  const N = ROBOT_PROFILES.nybble, Q = ROBOT_PROFILES.nybbleQ;
+  assert.deepEqual(N.fingerHead, Q.fingerHead);
+  assert.deepEqual(N.fingerTail, Q.fingerTail);
+  assert.equal(headTailFollow({ pan: 5, tilt: 5 }, 30, false, N).tail, 0);
 });

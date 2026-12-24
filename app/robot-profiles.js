@@ -112,8 +112,9 @@ export const ROBOT_PROFILES = {
     imitation: NYBBLE_IMITATION,
     initCmds: [], // g, G and z are toggles on this firmware: send nothing
     gyroToggle: "G", // Upper Body sits up with gyro balance off: G toggles, the reply says the new state
-    // Finger mode: the head (joints 0, 1) follows the player's head; same mapping as Nybble Q.
+    // Finger mode: head (joints 0, 1) and tail (joint 2) as on Nybble Q: same robot, other board and servos.
     fingerHead: { panJoint: 0, tiltJoint: 1, panGain: 60, rollGain: 1, tiltGain: 120, panSign: 1, tiltSign: -1, visMin: 0.5 },
+    fingerTail: { joint: 2, gain: 2, range: 60, deadzone: 8, tailSign: 1 },
     // Finger mode lifts: forward high-step pose (knee from wkF highest-foot frame).
     // Front shoulders (neutral +30) mirror forward to 0; back shoulders have neutral -30
     // and wkF -59 is already forward, so keep -59. InstinctNybble.h, 44 frames.
@@ -184,22 +185,13 @@ export const ROBOT_PROFILES = {
   },
 };
 
-// Bittle X+Arm: same legs as Bittle X, but joint 0 drives the arm on that build (no neck servo), so it is
-// left out of jointIds and never sent, and there is no head follow. Arm joints untested with this app.
-{
-  const bx = ROBOT_PROFILES.bittleX;
-  const keep = bx.jointIds.map((j, i) => (j === 0 ? -1 : i)).filter((i) => i >= 0);
-  ROBOT_PROFILES.bittleXArm = {
-    ...bx,
-    id: "bittleXArm",
-    label: "Bittle X+Arm",
-    models: ["Bittle X+Arm"],
-    jointIds: keep.map((i) => bx.jointIds[i]),
-    neutral: keep.map((i) => bx.neutral[i]),
-    limits: keep.map((i) => bx.limits[i]),
-    fingerHead: null,
-  };
-}
+// Bittle X+Arm: same as Bittle X; joint 0 turns the arm, and it follows the player's head left/right.
+ROBOT_PROFILES.bittleXArm = {
+  ...ROBOT_PROFILES.bittleX,
+  id: "bittleXArm",
+  label: "Bittle X+Arm",
+  models: ["Bittle X+Arm"],
+};
 
 /** Clamp to the profile's limits and to ±125 (inside int8 for binary `I`), then round. */
 export function clampToProfile(profile, values) {
