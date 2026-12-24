@@ -240,13 +240,15 @@ export function fallbackMode(profile, mode) {
 
 /**
  * Help dialog sections (i18n keys, in order) for this mode on this robot: the shared Connect section,
- * the ultrasonic note if the profile's initCmds turn the sensor off (Xu), the Modes section, then the
+ * the ultrasonic note if the profile's initCmds turn the sensor off (Xu), the balance note if they
+ * turn balancing off (gb), the Modes section, then the
  * mode's own section, then head / tail / Mirror notes only where the profile has them. Rules match
  * refreshMirrorButton() and renderFingers()'s headRequired in app/index.html.
  */
 export function helpSectionKeys(mode, profile) {
   const keys = ["helpConnectHtml"];
   if (((profile && profile.initCmds) || []).some((c) => c.label === "Xu")) keys.push("helpUltrasonicOffHtml");
+  if (((profile && profile.initCmds) || []).some((c) => c.label === "gb")) keys.push("helpBalanceOffHtml");
   keys.push("helpModesHtml");
   const modeKey = {
     elbow: "helpModeElbowHtml",
