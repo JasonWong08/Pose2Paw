@@ -1,8 +1,8 @@
-# Pose2Paw: Control a Robot Dog With Your Body, Fingers or Face (Physical AI Demo)
+# Pose2Paw: Control Petoi Robot Dogs and Cats With Your Body, Fingers or Face (Physical AI Demo)
 
-**Webcam pose control for Petoi robots built on [OpenCat](https://github.com/PetoiCamp/OpenCat): the Quaddle robot dog, plus (experimental) the [Nybble Q](https://www.petoi.com/products/petoi-nybble-q-robot-cat?utm_source=github&utm_medium=readme&utm_campaign=camwalkinggame) and classic Nybble robot cats and the Bittle, Bittle X and Bittle X+Arm robot dogs, running in your browser.** On Quaddle, your elbows and knees (or two fingers on each hand) drive the four leg joints in real time, so you can make it walk, trot, bound and race. On the Nybble and Bittle robots, your fingers drive the legs and the robot's head follows yours; on Nybble Q your left thumb also swings its tail. Connect by Bluetooth, USB or Wi-Fi. No robot code, no controller, no cloud: the computer vision runs on your own computer.
+**Webcam pose control for Petoi robots built on [OpenCat](https://github.com/PetoiCamp/OpenCat): the Quaddle robot dog, plus (experimental) the [Nybble Q](https://www.petoi.com/products/petoi-nybble-q-robot-cat?utm_source=github&utm_medium=readme&utm_campaign=pose2paw) and classic Nybble robot cats and the Bittle, Bittle X and Bittle X+Arm robot dogs, running in your browser.** On Quaddle, your elbows and knees (or two fingers on each hand) drive the four leg joints in real time, so you can make it walk, trot, bound and race. On the Nybble and Bittle robots, your fingers drive the legs and the robot's head follows yours; on Nybble Q your left thumb also swings its tail. Connect by Bluetooth, USB or Wi-Fi. No robot code, no controller, no cloud: the computer vision runs on your own computer.
 
-A hands-on physical AI demo for classrooms, makerspaces and exhibitions, by [Petoi](https://www.petoi.com/?utm_source=github&utm_medium=readme&utm_campaign=camwalkinggame).
+A hands-on physical AI demo for classrooms, makerspaces and exhibitions, by [Petoi](https://www.petoi.com/?utm_source=github&utm_medium=readme&utm_campaign=pose2paw).
 
 [![A seated person moves their arms and knees in front of a laptop webcam, the app draws their skeleton, and the Quaddle robot dog walks forward and switches to a tripod gait](media/hero-body-tracking.gif)](https://www.youtube.com/watch?v=8U3mROh88vQ)
 
@@ -192,7 +192,7 @@ In Elbow & Knee mode, each of the 4 `gaitJoints` swings ±25° around its `neutr
 
 **Do I need to write code?** No. Open the page, connect the robot and move.
 
-**Which robots does it work with?** [Quaddle](https://www.petoi.com/pages/quaddle-educational-robot-kit?utm_source=github&utm_medium=readme&utm_campaign=camwalkinggame) gets every mode; Elbow & Knee and Body Follow are written for its four leg joints, one per elbow and knee. The other robots are experimental and get Finger Tracking and Finger Step: **[Nybble Q](https://www.petoi.com/products/petoi-nybble-q-robot-cat?utm_source=github&utm_medium=readme&utm_campaign=camwalkinggame)** (legs, head and tail), **classic Nybble** on the NyBoard (legs and head, no tail; USB or the PetoiBLE dongle), **Bittle** and **Bittle X** (legs and left/right head turning) and **Bittle X+Arm** (legs only). The Finger Step lift poses have been checked on Nybble Q and Bittle X. The Nybble Q profile in `app/robot-profiles.js` is the closest example to copy. (Our earlier [OpenCat Imitation demo](https://docs.petoi.com/applications/opencat-imitation-tutorial), which had Nybble imitate human body movements, is legacy code and no longer maintained.)
+**Which robots does it work with?** [Quaddle](https://www.petoi.com/pages/quaddle-educational-robot-kit?utm_source=github&utm_medium=readme&utm_campaign=pose2paw) gets every mode; Elbow & Knee and Body Follow are written for its four leg joints, one per elbow and knee. The other robots are experimental and get Finger Tracking and Finger Step: **[Nybble Q](https://www.petoi.com/products/petoi-nybble-q-robot-cat?utm_source=github&utm_medium=readme&utm_campaign=pose2paw)** (legs, head and tail), **classic Nybble** on the NyBoard (legs and head, no tail; USB or the PetoiBLE dongle), **Bittle** and **Bittle X** (legs and left/right head turning) and **Bittle X+Arm** (legs only). The Finger Step lift poses have been checked on Nybble Q and Bittle X. The Nybble Q profile in `app/robot-profiles.js` is the closest example to copy. (Our earlier [OpenCat Imitation demo](https://docs.petoi.com/applications/opencat-imitation-tutorial), which had Nybble imitate human body movements, is legacy code and no longer maintained.)
 
 **Which browsers work?** Chrome (it uses Web Serial and Web Bluetooth). We haven't tested other browsers.
 
@@ -212,7 +212,7 @@ In Elbow & Knee mode, each of the 4 `gaitJoints` swings ±25° around its `neutr
 
 ## Credits
 
-Created by Rongzhong Li and Kai Mai at [Petoi](https://www.petoi.com/?utm_source=github&utm_medium=readme&utm_campaign=camwalkinggame). Prototyped with AI-assisted coding.
+Created by Rongzhong Li and Kai Mai at [Petoi](https://www.petoi.com/?utm_source=github&utm_medium=readme&utm_campaign=pose2paw). Prototyped with AI-assisted coding.
 
 ## License
 
