@@ -1,6 +1,6 @@
 # Pose2Paw: Control a Robot Dog With Your Body, Fingers or Face (Physical AI Demo)
 
-**Webcam pose control for Quaddle, an open-source robot dog, and [Nybble Q](https://www.petoi.com/products/petoi-nybble-q-robot-cat?utm_source=github&utm_medium=readme&utm_campaign=camwalkinggame), a robot cat, both built on [OpenCat](https://github.com/PetoiCamp/OpenCat), running in your browser.** On Quaddle, your elbows and knees (or two fingers on each hand) drive the four leg joints in real time, so you can make it walk, trot, bound and race. On Nybble Q (experimental), your fingers drive its legs, its head follows yours, and your left thumb swings its tail. Connect by USB, Bluetooth or Wi-Fi. No robot code, no controller, no cloud: the computer vision runs on your own computer.
+**Webcam pose control for the Quaddle robot dog, [Nybble Q](https://www.petoi.com/products/petoi-nybble-q-robot-cat?utm_source=github&utm_medium=readme&utm_campaign=camwalkinggame), a robot cat, and Bittle / Bittle X (experimental), all built on [OpenCat](https://github.com/PetoiCamp/OpenCat), running in your browser.** On Quaddle, your elbows and knees (or two fingers on each hand) drive the four leg joints in real time, so you can make it walk, trot, bound and race. On Nybble Q (experimental), your fingers drive its legs, its head follows yours, and your left thumb swings its tail. Connect by Bluetooth, USB or Wi-Fi. No robot code, no controller, no cloud: the computer vision runs on your own computer.
 
 A hands-on physical AI demo for classrooms, makerspaces and exhibitions, by [Petoi](https://www.petoi.com/?utm_source=github&utm_medium=readme&utm_campaign=camwalkinggame).
 
@@ -19,9 +19,9 @@ A hands-on physical AI demo for classrooms, makerspaces and exhibitions, by [Pet
 
 | Mode | Quaddle | Nybble / Nybble Q | Bittle / Bittle X |
 |---|---|---|---|
-| Elbow & Knee Tracking | ✓ | — | — |
 | Finger Tracking | ✓ legs | ✓ legs, head (left/right + up/down), tail on Nybble Q | ✓ legs, head (left/right only) |
 | Finger Step | — (not tested) | ✓ legs, head (left/right + up/down), tail on Nybble Q | ✓ legs, head (left/right only) |
+| Elbow & Knee Tracking | ✓ | — | — |
 | Body Follow | ✓ | — | — |
 | Upper Body Tracking | — | hidden for now | — |
 
@@ -47,35 +47,35 @@ Porting notes. These follow `control.py`: 3D landmarks, confidence 0.5, a 2° de
 - one person is paired per robot;
 - the pose model is MediaPipe `lite` (the original defaults to BlazePose `heavy`).
 
-### 3. Finger Tracking (Quaddle, Nybble Q)
+### 3. Finger Tracking (all robots)
 
-Made for crowded events, where several people in view confuse full-body tracking. The app watches only your hands, plus your face for Nybble Q.
+Made for crowded events, where several people in view confuse full-body tracking. The app watches only your hands, plus your face on robots with a head (the Nybble and Bittle families).
 
 [![Two hands make V signs in front of a webcam: index fingers move Quaddle's front legs and middle fingers its back legs; then visitors at an event steer Quaddle along a cardboard box track](media/finger-tracking.gif)](https://youtu.be/kbk8TnLfSDU)
 
-**To start:** hold up both hands, palms to the camera, in a V sign (index and middle fingers up), and hold through 3-2-1. For Nybble Q, face the camera too: the countdown waits until the app has found your head.
+**To start:** hold up both hands, palms to the camera, in a V sign (index and middle fingers up), and hold through 3-2-1. On robots with a head, face the camera too: the countdown waits until the app has found your head (unless **🙂 Head & tail** is off).
 
 **What moves what:**
 
-| You move | Quaddle | Nybble Q |
-|---|---|---|
-| Index fingers | front legs | front legs |
-| Middle fingers | back legs | back legs |
-| Head: turn left or right | — | head turns |
-| Head: look up or down | — | head nods |
-| Head: tilt toward a shoulder | — | head turns a little that way |
-| Left thumb: out or tucked in | — | tail swings |
+| You move | Quaddle | Nybble Q | Classic Nybble | Bittle / Bittle X |
+|---|---|---|---|---|
+| Index fingers | front legs | front legs | front legs | front legs |
+| Middle fingers | back legs | back legs | back legs | back legs |
+| Head: turn left or right | — | head turns | head turns | head turns |
+| Head: look up or down | — | head nods | head nods | — |
+| Head: tilt toward a shoulder | — | head turns a little that way | head turns a little that way | head turns a little that way |
+| Left thumb: out or tucked in | — | tail swings | — | — |
 
 Each hand drives the legs on its own side. Bend and straighten your fingers in rhythm and the robot walks, trots or bounds.
 
 **Good to know:**
-- Your head and thumb positions at READY count as straight ahead and tail centred.
+- Your head's up/down and side tilt at READY count as level, and your thumb at READY as tail centred; left/right is measured from facing the camera. Get ready with your thumb halfway out so the tail can swing both ways.
 - The robot's head moves like your reflection.
 - On screen, the app marks your head with a line between your ears and a ring on your nose, and colours your left thumb orange.
 - If your face or thumb drops out of view, the head or tail holds still; your fingers keep driving the legs.
 - Press **🧍 Stand** to get the robot back in its standing position; do the start step again to take control.
 - Press **🪞 Mirror** to switch mirroring off: the head and tail then turn the same way you do instead of like your reflection. The setting is kept after a reload.
-- Press **🙂 Head & tail** (Bittle family: **🙂 Head**) to switch head and tail following off: they stay centred, the legs keep following, and Finger Tracking pairs on your hands alone. The setting is kept after a reload.
+- Press **🙂 Head & tail** (classic Nybble and the Bittle family: **🙂 Head**) to switch head and tail following off: they stay centred, the legs keep following, and Finger Tracking pairs on your hands alone. The setting is kept after a reload.
 - Nybble Q's head and tail settings are first guesses. If they move the wrong way or too little, see Troubleshooting.
 
 ### Finger Step (Nybble, Nybble Q, Bittle, Bittle X)
@@ -84,7 +84,7 @@ Each hand drives the legs on its own side. Bend and straighten your fingers in r
 
 - Hands alone are enough to start; the head follows once the app sees it, with steadier, slower smoothing than Finger Tracking.
 - The thumb, tail, 🧍 Stand, 🪞 Mirror and 🙂 Head & tail work as in Finger Tracking.
-- The lift poses were checked on Nybble Q and Bittle X; Quaddle, classic Nybble and Bittle lift poses are untested.
+- The lift poses were checked on Nybble Q and Bittle X; classic Nybble and Bittle lift poses are untested.
 
 ### 4. Body Follow (Quaddle)
 
@@ -118,17 +118,19 @@ python3 -m http.server 8080 --bind 127.0.0.1
 # open http://127.0.0.1:8080
 ```
 
+The manual server can't save event photos (that needs the launcher's `scripts/demo_server.py`); everything else works.
+
 If Safari shows *HTTPS-Only* / `WebKitErrorDomain:305`, switch to Chrome, or turn off Safari → Settings → Privacy → **HTTPS-Only Mode**.
 
 ## Connect your robot
 
 | Method | How | Notes |
 |---|---|---|
-| USB (most reliable) | Plug a USB cable into the robot's USB port, then click **Connect** in the Serial Monitor (Web Serial, 115200) and pick the robot when Chrome asks for permission | Also used for setup: query the robot's IP, send Wi-Fi credentials, send manual commands. |
-| Bluetooth | **Bluetooth** button; Chrome finds a nearby Petoi robot and asks for permission, no system pairing needed | Faster than Wi-Fi for live control. Disconnect it before switching to Wi-Fi. A robot takes one Bluetooth connection at a time, so disconnect any other tab first. |
-| Wi-Fi | First time: plug in USB and use **Connect WiFi** to send your network name and password (or **Query IP** if it's already on Wi-Fi). After that: **Connect IP**, no cable needed | Pose control over WebSocket. Previously used IPs reconnect automatically. |
+| Bluetooth (recommended) | **Bluetooth** button; Chrome finds a nearby Petoi robot and asks for permission, no system pairing needed. Classic Nybble and Bittle (NyBoard) need the PetoiBLE dongle | Faster than Wi-Fi for live control. Disconnect it before switching to Wi-Fi. A robot takes one Bluetooth connection at a time, so disconnect any other tab first. |
+| USB (most reliable) | Plug a USB cable into the robot's USB port, then click **🔌 Connect** in the Serial Monitor and pick the robot when Chrome asks for permission | Also used for setup: query the robot's IP, send Wi-Fi credentials, send manual commands. |
+| Wi-Fi | Type the IP in **Robot IP** and click **Wi-Fi Connect**. First time: with USB plugged in, Wi-Fi Connect asks the robot for its IP; if nothing connects, the Wi-Fi Connect dialog opens (**Connect WiFi** sends your network name and password, **Query IP**, **Connect IP**) | Needs a 2.4 GHz network. Pose control over WebSocket. Previously used IPs reconnect automatically. |
 
-After connecting, check the **Robot** menu. On USB and Bluetooth the app asks the robot which model it is; if it can't tell, it keeps the menu's choice, so pick **Nybble Q** there yourself.
+After connecting, check the **Robot** menu. On USB and Bluetooth the app asks the robot which model it is; if it can't tell, it keeps the menu's choice, so pick your robot there yourself.
 
 ## Troubleshooting
 
