@@ -29,6 +29,7 @@ import {
   TRACK_MODES,
   isFingerMode,
   mirrorHeadTail,
+  headTailFollow,
   deadbandUpdate,
   changedEnough,
   flipLikeOriginal,
@@ -702,4 +703,15 @@ test("Nybble Q connect turns off only the ultrasonic module with plain-text Xu (
   assert.equal(xu.text, "Xu");
   assert.equal(xu.token, "X"); // the firmware echoes the token X
   assert.notEqual(encodeCommand(xu.token, xu.params || []), "Xu"); // why text is needed
+});
+
+test("headTailFollow: on → unchanged; off → head null (gait values, centred) and tail 0 only if the robot has a tail", () => {
+  const head = { pan: 30, tilt: -10 };
+  assert.deepEqual(headTailFollow(head, 25, true, ROBOT_PROFILES.nybbleQ), { head, tail: 25 });
+  assert.deepEqual(headTailFollow(head, 25, false, ROBOT_PROFILES.nybbleQ), { head: null, tail: 0 });
+  assert.deepEqual(headTailFollow(head, null, false, ROBOT_PROFILES.bittleX), { head: null, tail: null });
+  // Off really centres the head: with head null, applyFingerHead leaves the head joints at the gait values.
+  const P = ROBOT_PROFILES.nybbleQ;
+  const vals = P.jointIds.map(() => 0);
+  assert.deepEqual(applyFingerHead(P, vals, null), applyFingerHead(P, vals, { pan: null, tilt: null }));
 });

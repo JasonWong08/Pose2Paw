@@ -1344,8 +1344,8 @@
     @media (prefers-reduced-motion: reduce) {
       .main { --windows-transition: 0ms; }
     }
-    #btnEyeWalk[hidden], #btnMirror[hidden] { display: none; }
-    #btnMirror[aria-pressed="false"] { opacity: 0.55; text-decoration: line-through; }
+    #btnEyeWalk[hidden], #btnMirror[hidden], #btnHeadTail[hidden] { display: none; }
+    #btnMirror[aria-pressed="false"], #btnHeadTail[aria-pressed="false"] { opacity: 0.55; text-decoration: line-through; }
   </style>
 </head>
 <body>
@@ -1367,6 +1367,7 @@
         <button type="button" id="btnResetCalib" data-i18n="reset" data-i18n-title="resetTitle">Reset</button>
         <button type="button" id="btnStand" data-i18n="stand" data-i18n-title="standTitle">🧍 Stand</button>
         <button type="button" id="btnMirror" aria-pressed="true" data-i18n="mirror" data-i18n-title="mirrorTitle">🪞 Mirror</button>
+        <button type="button" id="btnHeadTail" hidden aria-pressed="true" data-i18n-title="headTailFollowTitle">🙂 Head &amp; tail</button>
         <button
           type="button"
           id="btnRotateCamera"
@@ -1630,6 +1631,7 @@
       clampToProfile,
       isFingerMode,
       mirrorHeadTail,
+      headTailFollow,
       helpSectionKeys,
       applyFingerHead,
       FINGER_BEND_RANGES,
@@ -1709,6 +1711,7 @@
       const langSelect = document.getElementById("langSelect");
       if (langSelect) langSelect.value = currentLang;
       renderHelpBody();
+      refreshHeadTailButton();
       // Keep dynamic fields in sync when language changes
       if (typeof loadStatusEl !== "undefined" && loadStatusEl && loadStatusEl.dataset.i18nKey) {
         loadStatusEl.textContent = t(loadStatusEl.dataset.i18nKey);
@@ -2025,6 +2028,14 @@
     let mirrorHeadTailOn = true;
     try {
       mirrorHeadTailOn = localStorage.getItem(MIRROR_STORAGE_KEY) !== "0";
+    } catch {
+      /* ignore */
+    }
+    /** 🙂 Head & tail (Bittle: 🙂 Head): on = head and tail follow the player (default); off = they stay centred. */
+    const HEAD_TAIL_STORAGE_KEY = "pose2paw.headTailFollow";
+    let headTailFollowOn = true;
+    try {
+      headTailFollowOn = localStorage.getItem(HEAD_TAIL_STORAGE_KEY) !== "0";
     } catch {
       /* ignore */
     }
@@ -6612,11 +6623,11 @@
         `mode=${trackMode}  hands=${handCount}  robots=${controlLayout.robotCount}`
       );
 
-      const followHead = !!activeProfile().fingerHead;
+      const followHead = !!activeProfile().fingerHead && headTailFollowOn;
       const headHint = followHead
         ? "\n" + t(activeProfile().fingerHead.tiltJoint != null ? "fingerHeadBoth" : "fingerHeadPan")
         : "";
-      const tailHint = activeProfile().fingerTail ? "\n" + t("fingerTailHint") : "";
+      const tailHint = activeProfile().fingerTail && headTailFollowOn ? "\n" + t("fingerTailHint") : "";
       const headSeen = !!(fingerHeadPts && now - fingerHeadPts.t < FINGER_HEAD_STALE_MS);
       // Finger Tracking: on robots with a head, pairing also needs the head; once controlling, the hands
       // are enough (a lost head holds its last angle). Finger Step: hands alone pair.
@@ -6675,11 +6686,9 @@
           controlLayout.mode === "sync" ? null : (asg.robotIds || []).slice();
         if (!st.angleFilters) st.angleFilters = createAngleFilters();
         // 🪞 Mirror is applied once here; st.headLast / st.tailLast stay unmirrored.
-        const { head, tail } = mirrorHeadTail(
-          fingerHeadAngles(st, now),
-          fingerTailAngle(st, sample, now),
-          mirrorHeadTailOn
-        );
+        // 🙂 off: head and tail centred (the filters still run, so turning it back on doesn't jump).
+        const follow = headTailFollow(fingerHeadAngles(st, now), fingerTailAngle(st, sample, now), headTailFollowOn, activeProfile());
+        const { head, tail } = mirrorHeadTail(follow.head, follow.tail, mirrorHeadTailOn);
         if (activeProfile().fingerTail) {
           lines.push(
             `  tail: ${tail != null ? tail.toFixed(0) : "—"}  (thumb ${st.tailSpread != null ? st.tailSpread.toFixed(0) : "—"}°` +
@@ -6691,7 +6700,7 @@
           lines.push(
             head
               ? `  head: pan ${head.pan.toFixed(0)}` + (tilt ? `  tilt ${head.tilt.toFixed(0)}` : "")
-              : "  head: not found"
+              : headTailFollowOn ? "  head: not found" : "  head: off (🙂)"
           );
         }
         updateGaitControl(pitches, {
@@ -8372,9 +8381,31 @@
       const btn = document.getElementById("btnMirror");
       if (!btn) return;
       const p = activeProfile();
-      btn.hidden = !(isFingerMode(trackMode) && (p.fingerHead || p.fingerTail));
+      btn.hidden = !(isFingerMode(trackMode) && (p.fingerHead || p.fingerTail) && headTailFollowOn);
       btn.setAttribute("aria-pressed", mirrorHeadTailOn ? "true" : "false");
+      refreshHeadTailButton();
     }
+    function refreshHeadTailButton() {
+      const btn = document.getElementById("btnHeadTail");
+      if (!btn) return;
+      const p = activeProfile();
+      btn.hidden = !(isFingerMode(trackMode) && (p.fingerHead || p.fingerTail));
+      btn.textContent = t(p.fingerTail ? "headTailFollowBoth" : "headTailFollowHead");
+      btn.setAttribute("aria-pressed", headTailFollowOn ? "true" : "false");
+    }
+    document.getElementById("btnHeadTail").addEventListener("click", () => {
+      headTailFollowOn = !headTailFollowOn;
+      try {
+        localStorage.setItem(HEAD_TAIL_STORAGE_KEY, headTailFollowOn ? "1" : "0");
+      } catch {
+        /* ignore */
+      }
+      refreshMirrorButton();
+      addConsoleMessage(
+        (activeProfile().fingerTail ? "Head & tail" : "Head") + " follow: " + (headTailFollowOn ? "on" : "off"),
+        "good"
+      );
+    });
     document.getElementById("btnMirror").addEventListener("click", () => {
       mirrorHeadTailOn = !mirrorHeadTailOn;
       try {

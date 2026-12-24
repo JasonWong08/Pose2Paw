@@ -21,20 +21,20 @@ test("helpSectionKeys: Finger modes add head / tail / Mirror only where the robo
   assert.deepEqual(helpSectionKeys("fingerStep", bare(P.quaddle)), [...C, "helpModeFingerStepHtml"]);
   // Nybble Q: pan + tilt head, thumb tail.
   assert.deepEqual(helpSectionKeys("finger", bare(P.nybbleQ)), [
-    ...C, "helpModeFingerHtml", "helpFingerHeadWaitHtml", "helpFingerHeadPanTiltHtml", "helpFingerTailHtml", "helpMirrorHtml",
+    ...C, "helpModeFingerHtml", "helpFingerHeadWaitHtml", "helpFingerHeadPanTiltHtml", "helpFingerTailHtml", "helpHeadTailToggleHtml", "helpMirrorHtml",
   ]);
   // Finger Step pairs on hands alone: no head-wait note.
   assert.deepEqual(helpSectionKeys("fingerStep", bare(P.nybbleQ)), [
-    ...C, "helpModeFingerStepHtml", "helpFingerHeadPanTiltHtml", "helpFingerTailHtml", "helpMirrorHtml",
+    ...C, "helpModeFingerStepHtml", "helpFingerHeadPanTiltHtml", "helpFingerTailHtml", "helpHeadTailToggleHtml", "helpMirrorHtml",
   ]);
   // Classic Nybble: pan + tilt head, no tail.
   assert.deepEqual(helpSectionKeys("finger", bare(P.nybble)), [
-    ...C, "helpModeFingerHtml", "helpFingerHeadWaitHtml", "helpFingerHeadPanTiltHtml", "helpMirrorHtml",
+    ...C, "helpModeFingerHtml", "helpFingerHeadWaitHtml", "helpFingerHeadPanTiltHtml", "helpHeadTailToggleHtml", "helpMirrorHtml",
   ]);
   // Bittle / Bittle X: pan only.
-  assert.deepEqual(helpSectionKeys("fingerStep", bare(P.bittle)), [...C, "helpModeFingerStepHtml", "helpFingerHeadPanHtml", "helpMirrorHtml"]);
+  assert.deepEqual(helpSectionKeys("fingerStep", bare(P.bittle)), [...C, "helpModeFingerStepHtml", "helpFingerHeadPanHtml", "helpHeadTailToggleHtml", "helpMirrorHtml"]);
   assert.deepEqual(helpSectionKeys("finger", bare(P.bittleX)), [
-    ...C, "helpModeFingerHtml", "helpFingerHeadWaitHtml", "helpFingerHeadPanHtml", "helpMirrorHtml",
+    ...C, "helpModeFingerHtml", "helpFingerHeadWaitHtml", "helpFingerHeadPanHtml", "helpHeadTailToggleHtml", "helpMirrorHtml",
   ]);
 });
 
@@ -42,7 +42,7 @@ test("helpSectionKeys: ultrasonic note right after Connect only when initCmds tu
   const withXu = { ...P.nybbleQ, initCmds: [{ token: "Xu", params: [], label: "Xu" }] };
   assert.deepEqual(helpSectionKeys("fingerStep", withXu), [
     "helpConnectHtml", "helpUltrasonicOffHtml", "helpModesHtml",
-    "helpModeFingerStepHtml", "helpFingerHeadPanTiltHtml", "helpFingerTailHtml", "helpMirrorHtml",
+    "helpModeFingerStepHtml", "helpFingerHeadPanTiltHtml", "helpFingerTailHtml", "helpHeadTailToggleHtml", "helpMirrorHtml",
   ]);
   assert.ok(!helpSectionKeys("finger", { ...P.quaddle, initCmds: [{ token: "g", params: ["b"], label: "gb" }] }).includes("helpUltrasonicOffHtml"));
   assert.ok(!helpSectionKeys("finger", { ...P.quaddle, initCmds: undefined }).includes("helpUltrasonicOffHtml"));
@@ -65,7 +65,7 @@ test("every help key is in every language file; helpBodyHtml is gone", () => {
   const keys = new Set();
   const fakeXu = { ...P.nybbleQ, initCmds: [{ token: "Xu", params: [], label: "Xu" }] };
   for (const p of [...Object.values(P), fakeXu]) for (const m of TRACK_MODES) for (const k of helpSectionKeys(m, p)) keys.add(k);
-  assert.equal(keys.size, 15);
+  assert.equal(keys.size, 16);
   for (const lang of SUPPORTED_LANGS) {
     const tb = JSON.parse(fs.readFileSync(new URL(`../app/i18n/${lang}.json`, import.meta.url), "utf8"));
     for (const k of keys) assert.ok(typeof tb[k] === "string" && tb[k].trim(), `${lang}.${k} missing`);

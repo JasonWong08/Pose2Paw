@@ -219,6 +219,12 @@ export function isFingerMode(mode) {
   return mode === "finger" || mode === "fingerStep";
 }
 
+/** Head/tail follow switch (both Finger modes). Off: head null (joints stay at the gait values, centred), tail 0 if the robot has one. */
+export function headTailFollow(head, tail, on, profile) {
+  if (on) return { head, tail };
+  return { head: null, tail: profile && profile.fingerTail ? 0 : null };
+}
+
 /**
  * Head/tail as sent, given the Mirror switch. mirrored = true: unchanged (the robot moves like the
  * player's reflection). false: negate head pan (the whole filtered pan, roll term included) and the
@@ -265,7 +271,7 @@ export function helpSectionKeys(mode, profile) {
     if (head && mode === "finger") keys.push("helpFingerHeadWaitHtml");
     if (head) keys.push(head.tiltJoint != null ? "helpFingerHeadPanTiltHtml" : "helpFingerHeadPanHtml");
     if (tail) keys.push("helpFingerTailHtml");
-    if (head || tail) keys.push("helpMirrorHtml");
+    if (head || tail) keys.push("helpHeadTailToggleHtml", "helpMirrorHtml");
   }
   if (mode === "elbow") keys.push("helpMultiPlayerHtml");
   return keys;

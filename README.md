@@ -75,6 +75,7 @@ Each hand drives the legs on its own side. Bend and straighten your fingers in r
 - If your face or thumb drops out of view, the head or tail holds still; your fingers keep driving the legs.
 - Press **🧍 Stand** to get the robot back in its standing position; do the start step again to take control.
 - Press **🪞 Mirror** to switch mirroring off: the head and tail then turn the same way you do instead of like your reflection. The setting is kept after a reload.
+- Press **🙂 Head & tail** (Bittle family: **🙂 Head**) to switch head and tail following off: they stay centred, the legs keep following, and Finger Tracking pairs on your hands alone. The setting is kept after a reload.
 - Nybble Q's head and tail settings are first guesses. If they move the wrong way or too little, see Troubleshooting.
 
 ### Finger Step (Nybble, Nybble Q, Bittle, Bittle X)
@@ -82,7 +83,7 @@ Each hand drives the legs on its own side. Bend and straighten your fingers in r
 **Finger Step** on the mode dial uses the same hands, but each leg is either up or down. Bend a finger down (past about 40% of its range, for 3 frames) and its leg lifts forward to a high step; straighten it (below about 35%) and the leg lands. In between, the leg stays as it is.
 
 - Hands alone are enough to start; the head follows once the app sees it, with steadier, slower smoothing than Finger Tracking.
-- The thumb, tail, 🧍 Stand and 🪞 Mirror work as in Finger Tracking.
+- The thumb, tail, 🧍 Stand, 🪞 Mirror and 🙂 Head & tail work as in Finger Tracking.
 - The lift poses were checked on Nybble Q and Bittle X; Quaddle, classic Nybble and Bittle lift poses are untested.
 
 ### 4. Body Follow (Quaddle)
