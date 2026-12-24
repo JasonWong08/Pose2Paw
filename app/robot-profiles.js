@@ -84,6 +84,7 @@ export const ROBOT_PROFILES = {
     standCmd: { token: "k", params: ["up"], label: "kup" }, // standing pose (Instinct*.h `up`)
     imitation: NYBBLE_IMITATION,
     initCmds: [], // g, G and z are toggles on this firmware: send nothing
+    gyroToggle: "G", // Upper Body sits up with gyro balance off: G toggles, the reply says the new state
   },
 };
 

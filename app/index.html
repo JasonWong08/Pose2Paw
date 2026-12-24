@@ -1609,6 +1609,9 @@
       elbowAngle,
       spineAngle,
       imitationValues,
+      deadbandUpdate,
+      changedEnough,
+      flipLikeOriginal,
       clampToProfile,
     } from "./robot-profiles.js";
     import { BLE_OPTIONAL_SERVICES, JDY23_UART, openBleUart } from "./ble-uart.js";
@@ -1790,6 +1793,7 @@
         "readyFlash-finger": "Start moving your fingers!\nIndex → front legs · Middle → back legs",
         "readyFlash-body": "Start moving your arms and legs!",
         raiseArmsPromptUpper: "Raise both elbows above your shoulders",
+        upperSittingUp: "Sitting up…",
         poseIllegalUpper: "Head not found!\nFace the camera; keep your head, shoulders and hips in frame",
         "readyFlash-upper": "Start moving your head, arms and upper body!",
         waitReady: "Waiting for ready",
@@ -2001,6 +2005,7 @@
         "readyFlash-finger": "Start moving your fingers!\nIndex → front legs · Middle → back legs",
         "readyFlash-body": "Start moving your arms and legs!",
         raiseArmsPromptUpper: "双肘抬过肩",
+        upperSittingUp: "正在坐起…",
         poseIllegalUpper: "未识别头部！\n请面向摄像头，让头部、双肩和臀部完整入镜",
         "readyFlash-upper": "开始转头、动手臂和上身！",
         waitReady: "等待就绪",
@@ -2183,6 +2188,7 @@
       const sel = document.getElementById("robotProfileSelect");
       if (sel) sel.value = id;
       if (changed) {
+        unseatRobots({ send: source === "menu" });
         playerStates.clear();
         clearAllCmdQueues();
         lastControlSnapshot = null;
@@ -2542,7 +2548,8 @@
       if (!pts) return false;
       const need = [POSE.NOSE, POSE.LEFT_EYE, POSE.RIGHT_EYE,
         POSE.LEFT_SHOULDER, POSE.RIGHT_SHOULDER, POSE.LEFT_HIP, POSE.RIGHT_HIP];
-      if (need.some((i) => !pts[i] || pts[i].vis < VIS_MIN)) return false;
+      const vis = activeProfile().imitation?.visMin ?? VIS_MIN; // 0.5, imitation.py --threshold
+      if (need.some((i) => !pts[i] || pts[i].vis < vis)) return false;
       const ls = pts[POSE.LEFT_SHOULDER], rs = pts[POSE.RIGHT_SHOULDER];
       const lh = pts[POSE.LEFT_HIP], rh = pts[POSE.RIGHT_HIP];
       const shoulderW = Math.hypot(ls.x - rs.x, ls.y - rs.y);
@@ -4513,6 +4520,11 @@
      * robot with `?` first.
      */
     function sendConnectInitCmds({ ip = null, serial = false, detect = serial } = {}) {
+      // A (re)connected robot is standing until Upper Body sits it up again.
+      if (serial) {
+        seatedRobots.delete(SERIAL_ROBOT_ID);
+        seatedRobots.delete(BLE_ROBOT_ID);
+      } else if (ip) seatedRobots.delete(ip);
       const timeoutMs = Math.max(CMD_ACK_TIMEOUT_MS, 800);
       const sendOne = (item) => {
         if (serial) {
@@ -4752,49 +4764,35 @@
 
     const IMITATION_KEYS = ["neckH", "neckV", "shoulderL", "shoulderR", "elbowL", "elbowR", "spine"];
 
-    /** OpenCat-Imitation. Each angle keeps its last value while its landmarks are hidden. */
-    function updateImitationPoseControl(pts, st, ctl) {
+    /** OpenCat-Imitation (control.py). Each angle keeps its last value while its landmarks are hidden. */
+    function updateImitationPoseControl(rawPts, st, ctl) {
+      const profile = activeProfile();
+      const c = profile.imitation;
+      const pts = flipLikeOriginal(rawPts); // imitation.py flips the frame before detection
       const p = (idx) => {
         const q = pts[idx];
-        return q && q.vis >= VIS_MIN ? [q.x, q.y, 0] : null;
+        return q && q.vis >= c.visMin ? [q.x, q.y, q.z || 0] : null;
       };
       const nose = p(POSE.NOSE);
       const ls = p(POSE.LEFT_SHOULDER), rs = p(POSE.RIGHT_SHOULDER);
       const le = p(POSE.LEFT_ELBOW), re = p(POSE.RIGHT_ELBOW);
       const lw = p(POSE.LEFT_WRIST), rw = p(POSE.RIGHT_WRIST);
       const lh = p(POSE.LEFT_HIP), rh = p(POSE.RIGHT_HIP);
-      if (!st.imitation) {
-        // Start from the profile's neutral (balance) for joints whose landmarks are never seen.
-        const n = activeProfile().neutral;
-        st.imitation = {
-          raw: {
-            neckH: n[0],
-            neckV: n[1] - activeProfile().imitation.headTiltOffset,
-            shoulderL: n[2],
-            shoulderR: n[3],
-            elbowL: n[6],
-            elbowR: n[7],
-            spine: 0,
-          },
-          filters: Object.fromEntries(
-            IMITATION_KEYS.map((k) => [
-              k,
-              new OneEuroFilter(ANG_FILTER_MINCUTOFF, ANG_FILTER_BETA, ANG_FILTER_DCUTOFF),
-            ])
-          ),
-        };
+      // Start where the prepare skill ends, for angles whose landmarks are never seen.
+      if (!st.imitation) st.imitation = { a: { ...c.seed }, lastSentVec: null };
+      const a = st.imitation.a;
+      const upd = (k, v) => { a[k] = deadbandUpdate(a[k], v, c.deadband); };
+      if (nose && ls && rs) {
+        const n = neckAngles(ls, rs, nose);
+        upd("neckH", n.neckH);
+        upd("neckV", n.neckV); // control.py compares pan here; fixed to compare tilt (Kai, 2026-12-23)
       }
-      const r = st.imitation.raw;
-      if (nose && ls && rs) Object.assign(r, neckAngles(ls, rs, nose));
-      if (ls && lh && le) r.shoulderL = shoulderAngle(ls, lh, le);
-      if (rs && rh && re) r.shoulderR = shoulderAngle(rs, rh, re);
-      if (ls && le && lw) r.elbowL = elbowAngle(ls, le, lw);
-      if (rs && re && rw) r.elbowR = elbowAngle(rs, re, rw);
-      if (ls && rs && lh && rh) r.spine = spineAngle(ls, rs, lh, rh);
-      const f = {};
-      for (const k of IMITATION_KEYS) f[k] = st.imitation.filters[k].filter(r[k], ctl.now);
-      const profile = activeProfile();
-      const values = clampToProfile(profile, imitationValues(profile, f));
+      if (ls && lh && le) upd("shoulderL", shoulderAngle(ls, lh, le));
+      if (rs && rh && re) upd("shoulderR", shoulderAngle(rs, rh, re));
+      if (ls && le && lw) upd("elbowL", elbowAngle(ls, le, lw));
+      if (rs && re && rw) upd("elbowR", elbowAngle(rs, re, rw));
+      if (ls && rs && lh && rh) upd("spine", spineAngle(ls, rs, lh, rh));
+      const values = clampToProfile(profile, imitationValues(profile, a));
       lastControlSnapshot = { phase: ctl.allowSend ? "control" : "gated", a: values, queueKey: ctl.queueKey };
       const q = getCmdQueue(ctl.queueKey);
       if (!ctl.allowSend) {
@@ -4802,9 +4800,95 @@
         if (ctl.updateHud) statControlEl.textContent = ctl.statusHint || t("waitReady");
         return null;
       }
+      // First control frame for a robot that is still standing: sit it up (control.py:89-101).
+      const targets = upperBodyTargets(ctl.robotIds);
+      const unseated = targets.filter((id) => !seatedRobots.has(id));
+      if (unseated.length) {
+        seatRobots(unseated, ctl.robotIds == null ? null : unseated);
+        st.imitation.lastSentVec = null; // send the first pose after the sit-up whatever it is
+        q.lastSentAngles = null;
+      }
+      if (performance.now() < seatHoldUntil) {
+        holdCmdQueue(q);
+        if (ctl.updateHud) statControlEl.textContent = t("upperSittingUp");
+        return null;
+      }
       q.held = false;
       if (ctl.updateHud) statCalibEl.textContent = profile.label + " · imitation";
+      const vec = IMITATION_KEYS.map((k) => a[k]);
+      if (!changedEnough(st.imitation.lastSentVec, vec, c.sendNorm)) return null; // control_loop gate
+      st.imitation.lastSentVec = vec;
       return queueJointValues(values, ctl);
+    }
+
+    /** Robots that have done the Upper Body sit-up (prepare) and have not stood up since. */
+    const seatedRobots = new Set();
+    let seatHoldUntil = 0;
+    /** How long the I stream waits for prepare to finish (5 frames at speed 8; unverified, tune on hardware). */
+    const PREPARE_MS = 2500;
+
+    function upperBodyTargets(robotIds) {
+      const ids = connectedRobotsOrdered().map((r) => r.id);
+      return robotIds == null ? ids : ids.filter((id) => robotIds.includes(id));
+    }
+
+    /** control.py start: gyro off, the prepare skill (sit up), blue flash. */
+    function seatRobots(ids, robotIds) {
+      const profile = activeProfile();
+      for (const id of ids) seatedRobots.add(id);
+      seatHoldUntil = performance.now() + PREPARE_MS;
+      addConsoleMessage("Upper Body: sitting up (prepare)", "good");
+      (async () => {
+        if (profile.gyroToggle) await turnGyroOffByToggle(profile.gyroToggle);
+        const steps = [
+          { label: "prepare", command: encodeCommand("K", profile.imitation.prepare), token: "K", timeoutMs: PREPARE_MS },
+          { label: "C flash", command: encodeCommand("C", [0, 0, 127, 0, 2]), token: "C" }, // E_RGB_ALL, E_EFFECT_FLASH
+        ];
+        for (const s of steps) {
+          try {
+            const via = await sendRobotCommand(s.command, { token: s.token, timeoutMs: s.timeoutMs, robotIds });
+            addConsoleMessage("Sent " + s.label + " → " + via, "good");
+          } catch (e) {
+            addConsoleMessage(s.label + ": " + (e.message || e), "warn");
+          }
+        }
+      })();
+    }
+
+    /**
+     * Classic Nybble: G toggles gyro balance and replies G (now on) or g (now off), reaction.h:127-128.
+     * Send it, and once more if the reply says on. USB / Bluetooth only (the reply is read from serial).
+     */
+    async function turnGyroOffByToggle(token) {
+      if (!transport.isConnected()) return;
+      for (let i = 0; i < 2; i++) {
+        const from = transport.serialBuffer.length;
+        await transport.send(token, { addNewline: true, logConsole: false, logSerial: false });
+        await new Promise((r) => setTimeout(r, 400));
+        const lines = transport.serialBuffer.slice(from).split(/\r?\n/).map((l) => l.trim());
+        if (lines.includes("g")) {
+          addConsoleMessage("Gyro balance off (g)", "good");
+          return;
+        }
+        if (!lines.includes("G")) {
+          addConsoleMessage("Gyro toggle: no G/g reply; state unknown", "warn");
+          return;
+        }
+      }
+    }
+
+    /** Leave the sitting pose: kup to every seated robot that is still connected. */
+    function unseatRobots({ send = true } = {}) {
+      if (!seatedRobots.size) return;
+      const connected = connectedRobotsOrdered().map((r) => r.id);
+      const ids = [...seatedRobots].filter((id) => connected.includes(id));
+      seatedRobots.clear();
+      seatHoldUntil = 0;
+      if (!send || !ids.length) return;
+      const c = activeProfile().standCmd;
+      sendRobotCommand(encodeCommand(c.token, c.params), { token: c.token })
+        .then((via) => addConsoleMessage("Upper Body: standing up, sent " + c.label + " → " + via, "good"))
+        .catch((e) => addConsoleMessage(c.label + " failed: " + (e.message || e), "warn"));
     }
 
     /** Body-pose controllers, keyed by trackMode (TRACK_MODES in robot-profiles.js). */
@@ -5655,6 +5739,7 @@
       return {
         x: frame.videoX + lm.x * frame.videoW,
         y: frame.videoY + lm.y * frame.videoH,
+        z: (lm.z ?? 0) * frame.videoW, // MediaPipe z is on x's scale (Upper Body 3D math)
         vis: lm.visibility ?? lm.presence ?? 1,
       };
     }
@@ -8072,6 +8157,7 @@
         releaseEyeLook();
         showBodyFollowHint(null); // do not leave a stale banner over the next mode
       }
+      if (trackMode === "upper") unseatRobots(); // stand up out of the Upper Body sitting pose
       trackMode = next;
       playerStates.clear();
       personTracks = [];
@@ -8302,6 +8388,7 @@
     function standRobot() {
       if (window.EYE_TUNE.walk) toggleEyeWalk(); // Step off (also ends a walk burst)
       resetCalibration(); // clears queues and restarts every player's ready step
+      unseatRobots({ send: false }); // kup goes out below; Upper Body sits up again at the next READY
       const c = activeProfile().standCmd;
       if (!connectedRobotsOrdered().length) {
         addConsoleMessage("Stand: " + t("notConnected"), "warn");
