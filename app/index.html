@@ -1346,6 +1346,7 @@
     <header class="top-bar">
       <div class="mode-dial" id="trackModeDial" role="radiogroup" data-i18n-aria="trackModeAria">
         <button type="button" class="mode-dial-btn" id="modeElbow" role="radio" aria-checked="false" data-i18n="modeElbow">Elbow &amp; Knee Tracking</button>
+        <button type="button" class="mode-dial-btn" id="modeUpper" role="radio" aria-checked="false" data-i18n="modeUpper">Upper Body Tracking</button>
         <button type="button" class="mode-dial-btn active" id="modeFinger" role="radio" aria-checked="true" data-i18n="modeFinger">Finger Tracking</button>
         <button type="button" class="mode-dial-btn" id="modeEye" role="radio" aria-checked="false" data-i18n="modeEye">Body Follow</button>
       </div>
@@ -1595,6 +1596,7 @@
     import {
       ROBOT_PROFILES,
       gaitValues,
+      fallbackMode,
       jointPairs,
       encodeCommand,
       splitIFrame,
@@ -1615,6 +1617,7 @@
         trackModeAria: "Tracking mode",
         robotLabel: "Robot",
         modeElbow: "Elbow & Knee Tracking",
+        modeUpper: "Upper Body Tracking",
         modeFinger: "Finger Tracking",
         modeEye: "Body Follow",
         eyeNoFace: "Nobody detected",
@@ -1825,6 +1828,7 @@
         trackModeAria: "追踪模式",
         robotLabel: "机器人",
         modeElbow: "肘膝追踪",
+        modeUpper: "上半身追踪",
         modeFinger: "手指追踪",
         modeEye: "身体跟随",
         eyeNoFace: "未检测到人",
@@ -2165,9 +2169,8 @@
         playerStates.clear();
         clearAllCmdQueues();
         lastControlSnapshot = null;
-        if (!activeProfile().bodyFollow && trackMode === "eye") setTrackMode("elbow");
       }
-      applyTrackModeChrome();
+      setTrackMode(fallbackMode(activeProfile(), trackMode)); // also refreshes the dial
       addConsoleMessage(
         "Robot: " + activeProfile().label + (source === "detected" ? " (detected)" : ""),
         "good"
@@ -2364,7 +2367,8 @@
     let lastControlSnapshot = null;
     /** Display rotation in degrees CCW: 0, 90, 180, 270. */
     let cameraRotation = 0;
-    /** "elbow" = body elbows/knees; "finger" = both hands' index & middle. */
+    /** "elbow" = body elbows/knees; "upper" = OpenCat-Imitation upper body;
+     *  "finger" = both hands' index & middle; "eye" = Body Follow. */
     /** Page opens in the finger demo; the dial can still switch for this visit. */
     let trackMode = "finger";
     /** Single controller while finger tracking (both hands of one person). */
@@ -4762,9 +4766,9 @@
       return queueJointValues(values, ctl);
     }
 
-    /** Elbow & Knee mode controllers, keyed by profile.poseMapping. */
+    /** Body-pose controllers, keyed by trackMode (TRACK_MODES in robot-profiles.js). */
     const POSE_CONTROLLERS = {
-      stretch({ pitches, st, ctl }) {
+      elbow({ pitches, st, ctl }) {
         if (
           !st.calibLocked &&
           (st.readyGate.phase === READY_PHASE.READY_FLASH ||
@@ -4774,7 +4778,7 @@
         }
         return updateGaitControl(pitches, ctl);
       },
-      imitation({ pts, st, ctl }) {
+      upper({ pts, st, ctl }) {
         return updateImitationPoseControl(pts, st, ctl);
       },
     };
@@ -6179,7 +6183,7 @@
               statusHint,
               updateHud: pi === 0 || (asg && asg.column === 0),
             };
-            POSE_CONTROLLERS[activeProfile().poseMapping]({ pts, pitches, st, ctl });
+            POSE_CONTROLLERS[trackMode]({ pts, pitches, st, ctl });
           }
 
           const role = !asg
@@ -7938,6 +7942,7 @@
     function trackModeTitleKey() {
       if (trackMode === "finger") return "modeFinger";
       if (trackMode === "eye") return "modeEye";
+      if (trackMode === "upper") return "modeUpper";
       return "modeElbow";
     }
 
@@ -7945,6 +7950,7 @@
       const finger = trackMode === "finger";
       for (const [id, mode] of [
         ["modeElbow", "elbow"],
+        ["modeUpper", "upper"],
         ["modeFinger", "finger"],
         ["modeEye", "eye"],
       ]) {
@@ -7953,9 +7959,8 @@
         const on = trackMode === mode;
         btn.classList.toggle("active", on);
         btn.setAttribute("aria-checked", on ? "true" : "false");
+        btn.disabled = !activeProfile().modes.includes(mode);
       }
-      const eyeBtn = document.getElementById("modeEye");
-      if (eyeBtn) eyeBtn.disabled = !activeProfile().bodyFollow;
       document.title = t(trackModeTitleKey());
       refreshEyeWalkButton();
       setI18nText(
@@ -7977,8 +7982,8 @@
     }
 
     function setTrackMode(mode) {
-      const next =
-        mode === "finger" || mode === "eye" || mode === "elbow" ? mode : "elbow";
+      const asked = ["finger", "eye", "elbow", "upper"].includes(mode) ? mode : "finger";
+      const next = fallbackMode(activeProfile(), asked);
       if (next === trackMode) {
         applyTrackModeChrome();
         return;
@@ -8007,7 +8012,9 @@
           : trackMode === "eye"
             ? "Tracking mode: eye contact (face position → pupils + body lean). " +
               "Tune live: EYE_TUNE.signX = -1 if pupils move away from you; EYE_TUNE.gain scales eyes and lean together."
-            : "Tracking mode: elbows & knees",
+            : trackMode === "upper"
+              ? "Tracking mode: upper body (OpenCat-Imitation: head, front legs, torso twist)"
+              : "Tracking mode: elbows & knees",
         "good"
       );
       if (document.body.classList.contains("camera-on")) {
@@ -8141,6 +8148,9 @@
     }
     document.getElementById("modeElbow").addEventListener("click", () => {
       setTrackMode("elbow");
+    });
+    document.getElementById("modeUpper").addEventListener("click", () => {
+      setTrackMode("upper");
     });
     document.getElementById("modeFinger").addEventListener("click", () => {
       setTrackMode("finger");
