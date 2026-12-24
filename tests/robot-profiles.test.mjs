@@ -426,3 +426,13 @@ test("finger I command carries the tail as an extra 2, angle pair (round trip th
   assert.deepEqual(pairs.slice(-2), [2, 33]);
   assert.deepEqual(pairs.slice(0, -2), jointPairs(NQ, values));
 });
+
+import { profileFromBanner } from "../app/robot-profiles.js";
+test("profileFromBanner: BLE connect banner names the model (longest match wins)", () => {
+  assert.equal(profileFromBanner("Petoi Nybble Qpg"), "nybbleQ"); // banner + "p" + rest's "g", seen live
+  assert.equal(profileFromBanner("Petoi Nybble Qp"), "nybbleQ");
+  assert.equal(profileFromBanner("junk\r\nPetoi Quaddlep"), "quaddle");
+  assert.equal(profileFromBanner("Petoi Nybblep"), "nybble");
+  assert.equal(profileFromBanner("hello"), null);
+  assert.equal(profileFromBanner("Petoi "), null);
+});

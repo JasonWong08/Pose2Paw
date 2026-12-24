@@ -1620,8 +1620,16 @@
       headFollowAngles,
       thumbSpreadDeg,
       tailFromThumb,
+      profileFromBanner,
     } from "./robot-profiles.js";
-    import { BLE_OPTIONAL_SERVICES, JDY23_UART, openBleUart } from "./ble-uart.js";
+    import {
+      BLE_OPTIONAL_SERVICES,
+      JDY23_UART,
+      openBleUart,
+      SerialLog,
+      waitForToken as waitForTokenIn,
+      createEchoPacedWriter,
+    } from "./ble-uart.js";
 
     const LANG_STORAGE_KEY = "camWalkingGame.lang";
     const I18N = {
@@ -2397,7 +2405,13 @@
     const BLE_ROBOT_ID = "ble";
     const BLE_WRITE_CHUNK = 20;
     /** Longest wait for a split I frame's echo before sending the next frame anyway. */
-    const BLE_SPLIT_ECHO_MS = 300;
+    // Wait this long for a frame's echo before the next BLE write (the firmware wipes a write
+    // that arrives mid-move). A 180° move takes ~720 ms at speed 2 (motion.h:183); skills longer.
+    const BLE_ECHO_MS_I = 1000;
+    const BLE_ECHO_MS_OTHER = 3000;
+    // OpenCatEsp32 holds 1.5 s after a BLE connect, then sends "Petoi <MODEL>" (bleUart.h:161).
+    // A command sent during the hold runs as rest and turns the servos off.
+    const BLE_BANNER_WAIT_MS = 2500;
 
     let poseLandmarker = null;
     let handLandmarker = null;
@@ -2489,12 +2503,14 @@
         clearTimeout(q.sendTimer);
         q.sendTimer = null;
       }
+      q.inFlight = null;
       q.busy = false;
     }
 
     function clearAllCmdQueues() {
       for (const q of cmdQueues.values()) {
         q.busy = false;
+        q.inFlight = null;
         q.held = true;
         q.latestAngles = null;
         q.lastSentAngles = null;
@@ -4478,11 +4494,10 @@
       const bleActive = transport.isBle();
 
       if (bleActive) {
-        const from = transport.serialBuffer.length;
+        // Over BLE, send() resolves after the robot echoes the last frame (createEchoPacedWriter).
         waits.push(
           transport
             .send(command, { addNewline: !isBinary, logConsole: false, logSerial: false })
-            .then(() => transport.waitForToken(token, timeoutMs, from))
             .then(() => {
               vias.push("ble");
             })
@@ -4538,14 +4553,14 @@
     /** USB/BLE only: send `?`, read MODEL from the serial buffer. null if no known reply. */
     async function detectRobotProfile(gen) {
       if (!transport.isConnected()) return null;
-      const from = transport.serialBuffer.length;
+      const from = transport.serialPos();
       // Ask twice: the board may still be booting when the port opens. A late first reply still counts.
       for (let attempt = 0; attempt < 2; attempt++) {
         await transport.send("?", { addNewline: true, logConsole: false, logSerial: false });
         const start = Date.now();
         while (Date.now() - start < MODEL_QUERY_TIMEOUT_MS) {
           if (gen !== serialInitGen || !transport.isConnected()) return null;
-          const id = profileIdFromReply(transport.serialBuffer.slice(from));
+          const id = profileIdFromReply(transport.serialSince(from));
           if (id) return id;
           await new Promise((r) => setTimeout(r, 20));
         }
@@ -4558,6 +4573,43 @@
      * commands (Quaddle: `z1` then `gb`, IMU balance off). USB/BLE detect the
      * robot with `?` first.
      */
+    let bleBannerGen = 0;
+    /**
+     * After a BLE connect, send nothing until the firmware's "Petoi <MODEL>" banner (it ends the
+     * 1.5 s connect hold), then set up the robot. The banner names the model, so `?` is skipped
+     * when it matches a profile. No banner (classic Nybble's JDY-23, older firmware): ask with `?`.
+     */
+    async function initBleAfterBanner(from) {
+      const gen = ++bleBannerGen;
+      serialInitPending = true; // hold joint commands during the hold
+      const start = Date.now();
+      let seen = false;
+      while (Date.now() - start < BLE_BANNER_WAIT_MS) {
+        if (gen !== bleBannerGen || !transport.isBle()) {
+          if (gen === bleBannerGen) serialInitPending = false;
+          return;
+        }
+        if (transport.serialSince(from).includes("Petoi ")) {
+          seen = true;
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 20));
+      }
+      await new Promise((r) => setTimeout(r, seen ? 150 : 0)); // rest of the banner, then the firmware's "p"
+      if (gen !== bleBannerGen || !transport.isBle()) {
+        if (gen === bleBannerGen) serialInitPending = false;
+        return;
+      }
+      const id = seen ? profileFromBanner(transport.serialSince(from)) : null;
+      if (id) {
+        addConsoleMessage("Bluetooth: robot says " + ROBOT_PROFILES[id].models[0], "good");
+        setRobotProfile(id, { source: "detected" });
+      } else if (!seen) {
+        addConsoleMessage("Bluetooth: no connect banner; asking the robot with ?", "warn");
+      }
+      sendConnectInitCmds({ serial: true, detect: !id });
+    }
+
     function sendConnectInitCmds({ ip = null, serial = false, detect = serial } = {}) {
       // A (re)connected robot is standing until Upper Body sits it up again.
       if (serial) {
@@ -4670,11 +4722,28 @@
       const command = encodeCommand("I", jointPairs(activeProfile(), angles.slice(0, n), extra));
       scheduleSurprisePhoto();
       const ids = q.robotIds == null ? null : q.robotIds;
+      // Release the queue once the move time has passed AND the send has settled, so the next
+      // send carries the newest angles instead of piling up behind a move still in progress.
+      const slot = {};
+      q.inFlight = slot;
+      let timerDone = false;
+      let sendDone = false;
+      const release = () => {
+        if (q.inFlight !== slot || !timerDone || !sendDone) return;
+        q.inFlight = null;
+        q.busy = false;
+        if (q.held || !q.latestAngles) return;
+        flushCommandQueue(queueKey, q.robotIds);
+      };
       sendRobotCommand(command, {
         token: "I",
         timeoutMs: JOINT_ACK_OBSERVE_MS,
         robotIds: ids,
       })
+        .finally(() => {
+          sendDone = true;
+          release();
+        })
         .then((via) => {
           if (!q.held && q.lastSentAngles === angles) {
             statControlEl.textContent = `a=[${angles.join(",")}] → ${via}`;
@@ -4690,9 +4759,8 @@
 
       q.sendTimer = setTimeout(() => {
         q.sendTimer = null;
-        q.busy = false;
-        if (q.held || !q.latestAngles) return;
-        flushCommandQueue(queueKey, q.robotIds);
+        timerDone = true;
+        release();
       }, waitMs);
     }
 
@@ -4948,10 +5016,10 @@
     async function turnGyroOffByToggle(token) {
       if (!transport.isConnected()) return;
       for (let i = 0; i < 2; i++) {
-        const from = transport.serialBuffer.length;
+        const from = transport.serialPos();
         await transport.send(token, { addNewline: true, logConsole: false, logSerial: false });
         await new Promise((r) => setTimeout(r, 400));
-        const lines = transport.serialBuffer.slice(from).split(/\r?\n/).map((l) => l.trim());
+        const lines = transport.serialSince(from).split(/\r?\n/).map((l) => l.trim());
         if (lines.includes("g")) {
           addConsoleMessage("Gyro balance off (g)", "good");
           return;
@@ -5074,7 +5142,7 @@
         this.port = null;
         this.reader = null;
         this.writer = null;
-        this.serialBuffer = "";
+        this.serialLog = new SerialLog();
         this.keepReading = false;
         this.lineCarry = "";
         this.onLine = null;
@@ -5095,6 +5163,20 @@
         );
       }
 
+      /** Received text still kept (read-only; positions come from serialPos()). */
+      get serialBuffer() {
+        return this.serialLog.text;
+      }
+
+      /** Absolute position in the received text; still valid after the buffer is trimmed. */
+      serialPos() {
+        return this.serialLog.pos();
+      }
+
+      serialSince(pos) {
+        return this.serialLog.since(pos);
+      }
+
       bleName() {
         return (this.ble && this.ble.name) || "";
       }
@@ -5105,48 +5187,18 @@
       }
 
       _createBleWriter(rx) {
-        const transport = this;
-        let queue = Promise.resolve();
-        return {
-          write(data) {
-            const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
-            const run = queue.catch(() => {}).then(async () => {
-              // A long I frame goes out as whole short I frames, one write each (see splitIFrame).
-              const frames = splitIFrame(bytes, BLE_WRITE_CHUNK);
-              for (let fi = 0; fi < frames.length; fi++) {
-                const frame = frames[fi];
-                // Before the next frame, wait for this one's I echo. A frame that arrives while the
-                // firmware is still moving to the previous one is wiped by resetCmd() (tools.h:197) and
-                // then read as "Undefined token!" (reaction.h:1562): the 2nd half of every split I was lost.
-                const from = fi < frames.length - 1 ? transport.serialBuffer.length : null;
-                for (let offset = 0; offset < frame.length; offset += BLE_WRITE_CHUNK) {
-                  const chunk = frame.slice(offset, offset + BLE_WRITE_CHUNK);
-                  if (
-                    rx.properties.writeWithoutResponse &&
-                    typeof rx.writeValueWithoutResponse === "function"
-                  ) {
-                    await rx.writeValueWithoutResponse(chunk);
-                  } else {
-                    await rx.writeValue(chunk);
-                  }
-                }
-                if (from != null) {
-                  await transport.waitForToken("I", BLE_SPLIT_ECHO_MS, from).catch(() => {});
-                }
-              }
-            });
-            queue = run;
-            return run;
-          },
-        };
+        // One frame at a time, each waiting for its echo; see createEchoPacedWriter (ble-uart.js).
+        return createEchoPacedWriter(rx, this.serialLog, {
+          split: (bytes) => splitIFrame(bytes, BLE_WRITE_CHUNK),
+          chunkLen: BLE_WRITE_CHUNK,
+          echoMs: (tok) => (tok === "I" ? BLE_ECHO_MS_I : BLE_ECHO_MS_OTHER),
+          onTimeout: (tok) => addConsoleMessage("BLE: no " + tok + " echo; sending the rest anyway", "warn"),
+        });
       }
 
       ingestSerialText(chunk) {
         if (!chunk) return;
-        this.serialBuffer += chunk;
-        if (this.serialBuffer.length > 16000) {
-          this.serialBuffer = this.serialBuffer.slice(-8000);
-        }
+        this.serialLog.append(chunk);
         this.lineCarry += chunk;
         const parts = this.lineCarry.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
         this.lineCarry = parts.pop() || "";
@@ -5197,7 +5249,7 @@
             name: device.name || "Bluetooth",
             closing: false,
           };
-          this.serialBuffer = "";
+          this.serialLog.clear();
           this.lineCarry = "";
           if (this._bleDevice && this._onBleDisconnect) {
             this._bleDevice.removeEventListener("gattserverdisconnected", this._onBleDisconnect);
@@ -5226,7 +5278,7 @@
         setSerialConnectedUI(true, this.ble.name);
         refreshConnectedUi();
         addConsoleMessage("Bluetooth connected: " + this.ble.name, "good");
-        sendConnectInitCmds({ serial: true });
+        initBleAfterBanner(this.serialPos());
         return this.ble.name;
       }
 
@@ -5264,7 +5316,7 @@
         this.writer = port.writable.getWriter();
         this.reader = port.readable.getReader();
         this.keepReading = true;
-        this.serialBuffer = "";
+        this.serialLog.clear();
         this.lineCarry = "";
         this.startReadLoop();
         const name = getPortDisplayName(port) + " @ " + actualBaud;
@@ -5310,34 +5362,16 @@
         if (logConsole) addConsoleMessage("Sent: " + display, "sent");
       }
 
-      async waitForToken(token, timeoutMs = 10000, fromIndex) {
-        const start = Date.now();
-        let lastIndex = typeof fromIndex === "number" ? fromIndex : this.serialBuffer.length;
-        while (Date.now() - start < timeoutMs) {
-          const currentLen = this.serialBuffer.length;
-          if (currentLen > lastIndex) {
-            const fragment = this.serialBuffer.substring(lastIndex, currentLen);
-            lastIndex = currentLen;
-            const lines = fragment
-              .replace(/\r\n/g, "\n")
-              .replace(/\r/g, "\n")
-              .split("\n")
-              .map((s) => s.trim())
-              .filter(Boolean);
-            if (lines.includes(token)) return true;
-          }
-          await new Promise((r) => setTimeout(r, 10));
-        }
-        throw new Error("Token timeout: " + token);
+      async waitForToken(token, timeoutMs = 10000, fromPos) {
+        return waitForTokenIn(this.serialLog, token, timeoutMs, typeof fromPos === "number" ? fromPos : undefined);
       }
 
       /** Listen for "IP Address: x.x.x.x" in serial buffer from fromIndex (no send). */
       async waitForWifiIp(timeoutMs = 8000, fromIndex) {
-        const from =
-          typeof fromIndex === "number" ? fromIndex : this.serialBuffer.length;
+        const from = typeof fromIndex === "number" ? fromIndex : this.serialPos();
         const start = Date.now();
         while (Date.now() - start < timeoutMs) {
-          const fragment = this.serialBuffer.slice(from);
+          const fragment = this.serialSince(from);
           const m = fragment.match(/IP Address:\s*(\d{1,3}(?:\.\d{1,3}){3})/i);
           if (m) {
             const ip = normalizeIp(m[1]);
@@ -5349,7 +5383,7 @@
       }
 
       async queryWifiIp(timeoutMs = 3000) {
-        const from = this.serialBuffer.length;
+        const from = this.serialPos();
         await this.send("w", { logConsole: true });
         const ip = await this.waitForWifiIp(timeoutMs, from);
         if (ip) updateQuickConnectButton(ip);
@@ -5661,7 +5695,7 @@
         return;
       }
       try {
-        const from = transport.serialBuffer.length;
+        const from = transport.serialPos();
         await transport.send(`w%${ssid}%${password}`);
         addConsoleMessage("WiFi config sent, waiting for IP…");
         let ip = await transport.waitForWifiIp(8000, from);

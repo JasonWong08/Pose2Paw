@@ -187,6 +187,24 @@ export function profileIdFromReply(text) {
   return null;
 }
 
+/**
+ * OpenCatEsp32's BLE connect banner is "Petoi " + MODEL with no line break, often followed at
+ * once by other output ("p", ...). Returns the profile whose model the banner starts with
+ * (longest model wins, so "Nybble Q" beats "Nybble"), else null.
+ */
+export function profileFromBanner(text) {
+  const i = String(text).lastIndexOf("Petoi ");
+  if (i < 0) return null;
+  const rest = String(text).slice(i + 6);
+  let best = null;
+  for (const p of Object.values(ROBOT_PROFILES)) {
+    for (const m of p.models) {
+      if (rest.startsWith(m) && (!best || m.length > best.len)) best = { id: p.id, len: m.length };
+    }
+  }
+  return best ? best.id : null;
+}
+
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [
