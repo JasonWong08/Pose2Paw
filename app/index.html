@@ -198,11 +198,13 @@
     .ip-chip button:hover { color: #ffa198; }
     #quickConnectBtn,
     #bleConnectBtn,
+    #usbConnectBtn,
     #langSelect {
       margin-top: 0.1rem;
     }
     #quickConnectBtn,
-    #bleConnectBtn {
+    #bleConnectBtn,
+    #usbConnectBtn {
       font: inherit;
       font-size: 0.85rem;
       font-weight: 600;
@@ -217,6 +219,9 @@
     #quickConnectBtn:hover { background: #2ea043; }
     #bleConnectBtn { background: #1f6feb; }
     #bleConnectBtn:hover { background: #388bfd; }
+    #usbConnectBtn { background: #6e40c9; }
+    #usbConnectBtn:hover { background: #8957e5; }
+    #usbConnectBtn[data-connected="true"] { background: #4CAF50; font-weight: bold; }
     #quickConnectBtn:disabled,
     #bleConnectBtn:disabled { opacity: 0.55; cursor: not-allowed; }
     #quickConnectBtn[data-connected="true"],
@@ -1392,6 +1397,7 @@
           title="Body Follow mode: let the robot step toward or away from you"
         >🚶 Step: off</button>
         <button type="button" id="bleConnectBtn" data-i18n="bleConnect" data-i18n-title="bleConnectTitle" title="Chrome searches for a nearby Petoi. Lower latency than Wi-Fi.">Bluetooth</button>
+        <button type="button" id="usbConnectBtn" data-i18n="usbConnect" data-i18n-title="usbConnectTitle">USB</button>
         <div class="ip-block">
           <input
             type="text"
@@ -1519,7 +1525,7 @@
                   <div class="serial-port-info" id="serialPortInfo" style="display: none;"></div>
                 </div>
                 <div class="button-group">
-                  <button type="button" class="serial-button" id="openSerialBtn" data-i18n="btnConnect">🔌 Connect</button>
+                  <button type="button" class="serial-button" id="openSerialBtn" data-i18n="btnConnect">🔌 Connect USB</button>
                   <button type="button" class="toggle-button active" id="btnSerialTime" style="display: none;" data-i18n="btnTime">🕐 Time</button>
                   <button type="button" class="clear-button" id="closeSerialBtn" style="display: none;" data-i18n="btnClose">❌ Close</button>
                   <button type="button" class="clear-button" id="clearSerialBtn" style="display: none;" data-i18n="btnClear">🗑️ Clear</button>
@@ -3307,6 +3313,13 @@
     function updateBleButton() {
       if (!bleConnectBtn) return;
       const bleOk = typeof transport !== "undefined" && transport && transport.isBle();
+      const usbBtn = document.getElementById("usbConnectBtn");
+      if (usbBtn) {
+        const usbOk = typeof transport !== "undefined" && transport && transport.isConnected() && !bleOk;
+        if (usbOk) usbBtn.dataset.connected = "true";
+        else delete usbBtn.dataset.connected;
+        usbBtn.title = t(usbOk ? "usbDisconnectTitle" : "usbConnectTitle");
+      }
       if (bleOk) {
         bleConnectBtn.dataset.connected = "true";
         bleConnectBtn.textContent = transport.bleName() || t("bleConnect");
@@ -5144,6 +5157,7 @@
     const transport = new RobotTransport();
 
     async function openSerialPort() {
+      addConsoleMessage(t("usbPickHint"), "warn");
       try {
         await transport.connect();
       } catch (e) {
@@ -8342,6 +8356,11 @@
     btnUseLocalModel.addEventListener("click", useLocalPoseModel);
     openSerialBtn.addEventListener("click", openSerialPort);
     closeSerialBtn.addEventListener("click", closeSerialPort);
+    // Top-bar USB: same as the Serial Monitor's Connect USB / Close (toggle).
+    document.getElementById("usbConnectBtn").addEventListener("click", () => {
+      if (transport.isConnected() && !transport.isBle()) closeSerialPort();
+      else openSerialPort();
+    });
     clearSerialBtn.addEventListener("click", clearSerialOutput);
     btnSendSerial.addEventListener("click", sendSerialData);
     serialInputEl.addEventListener("keydown", (e) => {

@@ -127,7 +127,7 @@ If Safari shows *HTTPS-Only* / `WebKitErrorDomain:305`, switch to Chrome, or tur
 | Method | How | Notes |
 |---|---|---|
 | Bluetooth (recommended) | **Bluetooth** button; Chrome finds a nearby Petoi robot and asks for permission, no system pairing needed. Classic Nybble and Bittle (NyBoard) need the PetoiBLE dongle | Faster than Wi-Fi for live control. Disconnect it before switching to Wi-Fi. A robot takes one Bluetooth connection at a time, so disconnect any other tab first. |
-| USB (most reliable) | Plug a USB cable into the robot's USB port, then click **🔌 Connect** in the Serial Monitor and pick the robot when Chrome asks for permission | Also used for setup: query the robot's IP, send Wi-Fi credentials, send manual commands. |
+| USB (most reliable) | Plug a USB cable into the robot's USB port, then click **USB** in the top bar (or **🔌 Connect USB** in the Serial Monitor). In Chrome's list pick **USB Single Serial**; on a Mac it may be listed twice: pick the one without `modem` in its name (`cu.wchusbserial…`) | Also used for setup: query the robot's IP, send Wi-Fi credentials, send manual commands. |
 | Wi-Fi | Type the IP in **Robot IP** and click **Wi-Fi Connect**. First time: with USB plugged in, Wi-Fi Connect asks the robot for its IP; if nothing connects, the Wi-Fi Connect dialog opens (**Connect WiFi** sends your network name and password, **Query IP**, **Connect IP**) | Needs a 2.4 GHz network. Pose control over WebSocket. Previously used IPs reconnect automatically. |
 
 After connecting, check the **Robot** menu. On USB and Bluetooth the app asks the robot which model it is; if it can't tell, it keeps the menu's choice, so pick your robot there yourself.
