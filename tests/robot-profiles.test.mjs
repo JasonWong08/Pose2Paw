@@ -20,6 +20,7 @@ import {
   changedEnough,
   flipLikeOriginal,
   sitUpFrames,
+  headFollowAngles,
 } from "../app/robot-profiles.js";
 
 const Q = ROBOT_PROFILES.quaddle;
@@ -241,15 +242,16 @@ test("Nybble finger deltas move the four shoulders from balance; knees and head 
   assert.deepEqual(gaitValues(NC, [10, -10, 5, -5]), [0, 0, 40, 20, -25, -35, 30, 30, -30, -30]);
 });
 
-test("Quaddle keeps its modes; the Nybble family has Upper Body and no Elbow & Knee", () => {
+test("Quaddle keeps its modes; the Nybble family has Finger only (Upper Body hidden)", () => {
   assert.deepEqual(Q.modes, ["elbow", "finger", "eye"]);
-  assert.deepEqual(NQ.modes, ["upper", "finger"]);
-  assert.deepEqual(NC.modes, ["upper", "finger"]);
+  assert.deepEqual(NQ.modes, ["finger"]);
+  assert.deepEqual(NC.modes, ["finger"]);
 });
 
 test("fallbackMode keeps an allowed mode and swaps the pose modes", () => {
   assert.equal(fallbackMode(NQ, "finger"), "finger");
-  assert.equal(fallbackMode(NQ, "elbow"), "upper");
+  assert.equal(fallbackMode(NQ, "elbow"), "finger");
+  assert.equal(fallbackMode(NQ, "upper"), "finger");
   assert.equal(fallbackMode(NQ, "eye"), "finger");
   assert.equal(fallbackMode(Q, "upper"), "elbow");
   assert.equal(fallbackMode(Q, "eye"), "eye");
@@ -331,4 +333,39 @@ test("sitUpFrames: prepare's 5 poses as I pairs on head, tail and legs; frames f
       assert.deepEqual(pairs, frames[f]);
     }
   }
+});
+
+// ——— Finger mode head follow (Nybble Q) ———
+const HC = NQ.fingerHead;
+const lEar = { x: 100, y: 200 }, rEar = { x: 200, y: 200 }; // earDist 100, mid (150, 200)
+
+test("headFollowAngles: centered at baseline → 0, 0", () => {
+  const h = headFollowAngles(HC, { x: 150, y: 230 }, lEar, rEar, 0.3);
+  assert.ok(Math.abs(h.pan) < 1e-9 && Math.abs(h.tilt) < 1e-9);
+  assert.ok(Math.abs(h.rawTilt - 0.3) < 1e-9);
+});
+
+test("headFollowAngles: nose on an ear → ±panGain", () => {
+  assert.equal(headFollowAngles(HC, { x: 100, y: 200 }, lEar, rEar).pan, -HC.panSign * HC.panGain);
+  assert.equal(headFollowAngles(HC, { x: 200, y: 200 }, lEar, rEar).pan, HC.panSign * HC.panGain);
+});
+
+test("headFollowAngles: nose 0.1 × earDist below baseline → tiltSign × tiltGain / 10", () => {
+  const h = headFollowAngles(HC, { x: 150, y: 240 }, lEar, rEar, 0.3);
+  assert.ok(Math.abs(h.tilt - (HC.tiltSign * HC.tiltGain) / 10) < 1e-9);
+});
+
+test("headFollowAngles: missing point or zero ear distance → null", () => {
+  assert.equal(headFollowAngles(HC, null, lEar, rEar), null);
+  assert.equal(headFollowAngles(HC, { x: 1, y: 1 }, lEar, null), null);
+  assert.equal(headFollowAngles(HC, { x: 1, y: 1 }, lEar, lEar), null);
+});
+
+test("finger I command carries head pan/tilt on joints 0 and 1 (round trip through the encoder)", () => {
+  const values = gaitValues(NQ, [10, -10, 5, -5]);
+  values[0] = 25;
+  values[1] = -12;
+  const pairs = decodeI(encodeCommand("I", jointPairs(NQ, clampToProfile(NQ, values))));
+  assert.deepEqual(pairs.slice(0, 4), [0, 25, 1, -12]);
+  assert.deepEqual(pairs.slice(4), [8, 40, 9, 20, 10, -25, 11, -35, 12, 30, 13, 30, 14, -30, 15, -30]);
 });

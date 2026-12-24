@@ -45,6 +45,9 @@
       position: relative;
       z-index: 2;
     }
+    .mode-dial-btn[hidden] {
+      display: none;
+    }
     .mode-dial-btn {
       font: inherit;
       font-size: 0.78rem;
@@ -1348,7 +1351,7 @@
     <header class="top-bar">
       <div class="mode-dial" id="trackModeDial" role="radiogroup" data-i18n-aria="trackModeAria">
         <button type="button" class="mode-dial-btn" id="modeElbow" role="radio" aria-checked="false" data-i18n="modeElbow">Elbow &amp; Knee Tracking</button>
-        <button type="button" class="mode-dial-btn" id="modeUpper" role="radio" aria-checked="false" data-i18n="modeUpper">Upper Body Tracking</button>
+        <button type="button" class="mode-dial-btn" id="modeUpper" hidden role="radio" aria-checked="false" data-i18n="modeUpper">Upper Body Tracking</button>
         <button type="button" class="mode-dial-btn active" id="modeFinger" role="radio" aria-checked="true" data-i18n="modeFinger">Finger Tracking</button>
         <button type="button" class="mode-dial-btn" id="modeEye" role="radio" aria-checked="false" data-i18n="modeEye">Body Follow</button>
       </div>

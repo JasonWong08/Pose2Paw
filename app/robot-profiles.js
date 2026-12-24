@@ -60,9 +60,12 @@ export const ROBOT_PROFILES = {
     // finger: L-index → LF shoulder, R-index → RF, R-middle → RB, L-middle → LB. Knees hold.
     gaitJoints: [8, 9, 10, 11],
     gaitSigns: [1, 1, 1, 1], // flip one to -1 if that leg swings the wrong way (unverified on hardware)
-    modes: ["upper", "finger"], // Upper Body = OpenCat-Imitation; no Elbow & Knee, no Body Follow
+    // Upper Body (OpenCat-Imitation) hidden 2026-12-23: unstable on hardware. Code kept; add "upper" back to show it.
+    modes: ["finger"],
     standCmd: { token: "k", params: ["up"], label: "kup" }, // standing pose (Instinct*.h `up`)
     imitation: NYBBLE_IMITATION,
+    // Finger mode: the head (joints 0, 1) follows the player's head (headFollowAngles). Gains and signs unverified.
+    fingerHead: { panGain: 60, tiltGain: 120, panSign: 1, tiltSign: 1, visMin: 0.5 },
     // gb turns the IMU reactions off (pushed → wkF/bkF, knocked → knock); a bare g would toggle.
     // No z: it toggles random mind, which is off by default.
     initCmds: [{ token: "g", params: ["b"], label: "gb" }],
@@ -82,7 +85,8 @@ export const ROBOT_PROFILES = {
     // finger: L-index → LF shoulder, R-index → RF, R-middle → RB, L-middle → LB. Knees hold.
     gaitJoints: [8, 9, 10, 11],
     gaitSigns: [1, 1, 1, 1], // flip one to -1 if that leg swings the wrong way (unverified on hardware)
-    modes: ["upper", "finger"], // Upper Body = OpenCat-Imitation; no Elbow & Knee, no Body Follow
+    // Upper Body (OpenCat-Imitation) hidden 2026-12-23: unstable on hardware. Code kept; add "upper" back to show it.
+    modes: ["finger"],
     standCmd: { token: "k", params: ["up"], label: "kup" }, // standing pose (Instinct*.h `up`)
     imitation: NYBBLE_IMITATION,
     initCmds: [], // g, G and z are toggles on this firmware: send nothing
@@ -291,4 +295,19 @@ export function sitUpFrames(profile) {
     out.push(c.sitUpJointIds.flatMap((id) => [id, pose[id]]));
   }
   return out;
+}
+
+/**
+ * Finger mode head follow. Pan: where the nose sits between the ears (−1 at one ear, +1 at the other) × panGain.
+ * Tilt: nose height below the ear line, in ear distances, minus tiltBase (captured at READY) × tiltGain.
+ * Points are {x, y} in any one pixel space. Returns null when a point is missing.
+ */
+export function headFollowAngles(cfg, nose, lEar, rEar, tiltBase = 0) {
+  if (!nose || !lEar || !rEar) return null;
+  const midX = (lEar.x + rEar.x) / 2, midY = (lEar.y + rEar.y) / 2;
+  const d = Math.hypot(lEar.x - rEar.x, lEar.y - rEar.y);
+  if (!d) return null;
+  const r = (nose.x - midX) / (d / 2);
+  const rawTilt = (nose.y - midY) / d;
+  return { pan: cfg.panSign * r * cfg.panGain, tilt: cfg.tiltSign * (rawTilt - tiltBase) * cfg.tiltGain, rawTilt };
 }
