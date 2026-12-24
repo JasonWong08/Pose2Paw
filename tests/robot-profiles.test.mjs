@@ -14,6 +14,8 @@ import {
   elbowAngle,
   spineAngle,
   imitationValues,
+  fallbackMode,
+  TRACK_MODES,
 } from "../app/robot-profiles.js";
 
 const Q = ROBOT_PROFILES.quaddle;
@@ -35,14 +37,15 @@ test("every profile is self-consistent", () => {
     assert.equal(p.gaitJoints.length, 4, `${p.id}: 4 gait joints`);
     for (const id of p.gaitJoints) assert.ok(p.jointIds.includes(id), `${p.id}: gait joint ${id} in jointIds`);
     assert.ok(p.models.length > 0, `${p.id}: models`);
-    // Keep in step with POSE_CONTROLLERS in app/index.html.
-    assert.ok(["stretch", "imitation"].includes(p.poseMapping), `${p.id}: poseMapping`);
-    if (p.poseMapping === "imitation") {
+    assert.ok(p.modes.length > 0, `${p.id}: modes`);
+    for (const m of p.modes) assert.ok(TRACK_MODES.includes(m), `${p.id}: mode ${m}`);
+    if (p.modes.includes("upper")) {
       assert.ok(p.imitation, `${p.id}: imitation constants`);
       // imitationValues() and the neutral seed in updateImitationPoseControl() use this order.
       assert.deepEqual(p.jointIds, [0, 1, 8, 9, 10, 11, 12, 13, 14, 15], `${p.id}: imitation joint order`);
     }
-    assert.equal(typeof p.bodyFollow, "boolean", `${p.id}: bodyFollow`);
+    assert.equal(p.gaitSigns.length, 4, `${p.id}: 4 gait signs`);
+    for (const s of p.gaitSigns) assert.ok(s === 1 || s === -1, `${p.id}: gait sign ±1`);
     assert.deepEqual(clampToProfile(p, p.neutral), p.neutral, `${p.id}: neutral within limits`);
   }
 });
@@ -167,9 +170,14 @@ test("Nybble Q clamp respects int8 where the firmware limit is wider", () => {
     [0, 0, -125, -125, 125, 125, 0, 0, 0, 0]);
 });
 
-test("Nybble Q finger deltas move the front legs from balance; the rest hold", () => {
-  // [L-index→8, R-index→9, R-middle→13, L-middle→12]
-  assert.deepEqual(gaitValues(NQ, [10, -10, 5, -5]), [0, 0, 40, 20, -30, -30, 25, 35, -30, -30]);
+test("Nybble Q finger deltas move the four shoulders from balance; knees and head hold", () => {
+  // [L-index, R-index, R-middle, L-middle] → shoulders 8, 9, 10, 11
+  assert.deepEqual(gaitValues(NQ, [10, -10, 5, -5]), [0, 0, 40, 20, -25, -35, 30, 30, -30, -30]);
+});
+
+test("gaitSigns flips one leg's swing", () => {
+  const flipped = { ...NQ, gaitSigns: [1, 1, -1, 1] };
+  assert.deepEqual(gaitValues(flipped, [10, -10, 5, -5]), [0, 0, 40, 20, -35, -35, 30, 30, -30, -30]);
 });
 
 test("profileIdFromReply finds Nybble Q", () => {
@@ -224,8 +232,22 @@ test("Nybble clamps to its own firmware limits", () => {
     [0, 45, -100, -100, 100, 100, 120, 120, -120, -120]);
 });
 
-test("Nybble finger deltas move the front legs from balance; the rest hold", () => {
-  assert.deepEqual(gaitValues(NC, [10, -10, 5, -5]), [0, 0, 40, 20, -30, -30, 25, 35, -30, -30]);
+test("Nybble finger deltas move the four shoulders from balance; knees and head hold", () => {
+  assert.deepEqual(gaitValues(NC, [10, -10, 5, -5]), [0, 0, 40, 20, -25, -35, 30, 30, -30, -30]);
+});
+
+test("Quaddle keeps its modes; the Nybble family has Upper Body and no Elbow & Knee", () => {
+  assert.deepEqual(Q.modes, ["elbow", "finger", "eye"]);
+  assert.deepEqual(NQ.modes, ["upper", "finger"]);
+  assert.deepEqual(NC.modes, ["upper", "finger"]);
+});
+
+test("fallbackMode keeps an allowed mode and swaps the pose modes", () => {
+  assert.equal(fallbackMode(NQ, "finger"), "finger");
+  assert.equal(fallbackMode(NQ, "elbow"), "upper");
+  assert.equal(fallbackMode(NQ, "eye"), "finger");
+  assert.equal(fallbackMode(Q, "upper"), "elbow");
+  assert.equal(fallbackMode(Q, "eye"), "eye");
 });
 
 test("profileIdFromReply tells Nybble from Nybble Q", () => {

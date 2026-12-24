@@ -2,6 +2,10 @@
 // Robot data + pose math. Pure: no DOM. Tested by tests/robot-profiles.test.mjs.
 // To add a robot: add an entry here (schema in the README, "Adding a robot").
 
+/** Tracking modes. elbow = Elbow & Knee (stretch), upper = Upper Body (OpenCat-Imitation),
+ *  finger = Finger, eye = Body Follow. Keep in step with POSE_CONTROLLERS in app/index.html. */
+export const TRACK_MODES = ["elbow", "upper", "finger", "eye"];
+
 export const ROBOT_PROFILES = {
   quaddle: {
     id: "quaddle",
@@ -11,13 +15,13 @@ export const ROBOT_PROFILES = {
     neutral: [5, 5, 25, 25],
     limits: null,
     gaitJoints: [2, 3, 4, 5],
-    poseMapping: "stretch",
+    gaitSigns: [1, 1, 1, 1],
+    modes: ["elbow", "finger", "eye"],
     imitation: null,
     initCmds: [
       { token: "z", params: ["1"], label: "z1" },
       { token: "g", params: ["b"], label: "gb" },
     ],
-    bodyFollow: true,
   },
   nybbleQ: {
     id: "nybbleQ",
@@ -30,13 +34,14 @@ export const ROBOT_PROFILES = {
       [-120, 120], [-75, 35], [-200, 80], [-200, 80], [-80, 200],
       [-80, 200], [-80, 80], [-80, 80], [-80, 80], [-80, 80],
     ],
-    gaitJoints: [8, 9, 13, 12], // finger: index → shoulders, middle → front knees (signs unverified)
-    poseMapping: "imitation",
+    // finger: L-index → LF shoulder, R-index → RF, R-middle → RB, L-middle → LB. Knees hold.
+    gaitJoints: [8, 9, 10, 11],
+    gaitSigns: [1, 1, 1, 1], // flip one to -1 if that leg swings the wrong way (unverified on hardware)
+    modes: ["upper", "finger"], // Upper Body = OpenCat-Imitation; no Elbow & Knee, no Body Follow
     imitation: { headTiltOffset: -45, backShoulder: -45, backKneeBase: -30, backKneeSpineDiv: 2 }, // control.py, Nybble
     // gb turns the IMU reactions off (pushed → wkF/bkF, knocked → knock); a bare g would toggle.
     // No z: it toggles random mind, which is off by default.
     initCmds: [{ token: "g", params: ["b"], label: "gb" }],
-    bodyFollow: false,
   },
   nybble: {
     id: "nybble",
@@ -49,11 +54,12 @@ export const ROBOT_PROFILES = {
       [-120, 120], [-80, 45], [-100, 80], [-100, 80], [-80, 100],
       [-80, 100], [-60, 120], [-60, 120], [-120, 60], [-120, 60],
     ],
-    gaitJoints: [8, 9, 13, 12], // finger: index → shoulders, middle → front knees (signs unverified)
-    poseMapping: "imitation",
+    // finger: L-index → LF shoulder, R-index → RF, R-middle → RB, L-middle → LB. Knees hold.
+    gaitJoints: [8, 9, 10, 11],
+    gaitSigns: [1, 1, 1, 1], // flip one to -1 if that leg swings the wrong way (unverified on hardware)
+    modes: ["upper", "finger"], // Upper Body = OpenCat-Imitation; no Elbow & Knee, no Body Follow
     imitation: { headTiltOffset: -45, backShoulder: -45, backKneeBase: -30, backKneeSpineDiv: 2 }, // control.py, Nybble
     initCmds: [], // g, G and z are toggles on this firmware: send nothing
-    bodyFollow: false,
   },
 };
 
@@ -65,15 +71,23 @@ export function clampToProfile(profile, values) {
   });
 }
 
+/** The mode to use on this profile: the current one if allowed, else the other pose mode, else Finger. */
+export function fallbackMode(profile, mode) {
+  if (profile.modes.includes(mode)) return mode;
+  const swap = { elbow: "upper", upper: "elbow" }[mode];
+  if (swap && profile.modes.includes(swap)) return swap;
+  return profile.modes.includes("finger") ? "finger" : profile.modes[0];
+}
+
 /**
  * Gait output → joint values. deltas = [L-Elbow, R-Elbow, R-Knee, L-Knee], each
- * (a − B_BASE) within ±ANGLE_RANGE, added to neutral at profile.gaitJoints.
+ * (a − B_BASE) within ±ANGLE_RANGE, times profile.gaitSigns, added to neutral at profile.gaitJoints.
  * For Quaddle this returns exactly today's angles.
  */
 export function gaitValues(profile, deltas) {
   const v = profile.neutral.slice();
   profile.gaitJoints.forEach((id, k) => {
-    v[profile.jointIds.indexOf(id)] += deltas[k];
+    v[profile.jointIds.indexOf(id)] += profile.gaitSigns[k] * deltas[k];
   });
   return clampToProfile(profile, v);
 }
