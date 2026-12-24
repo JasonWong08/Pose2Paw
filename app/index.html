@@ -2396,6 +2396,8 @@
     const SERIAL_ROBOT_ID = "serial";
     const BLE_ROBOT_ID = "ble";
     const BLE_WRITE_CHUNK = 20;
+    /** Longest wait for a split I frame's echo before sending the next frame anyway. */
+    const BLE_SPLIT_ECHO_MS = 300;
 
     let poseLandmarker = null;
     let handLandmarker = null;
@@ -5103,13 +5105,20 @@
       }
 
       _createBleWriter(rx) {
+        const transport = this;
         let queue = Promise.resolve();
         return {
           write(data) {
             const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
             const run = queue.catch(() => {}).then(async () => {
               // A long I frame goes out as whole short I frames, one write each (see splitIFrame).
-              for (const frame of splitIFrame(bytes, BLE_WRITE_CHUNK)) {
+              const frames = splitIFrame(bytes, BLE_WRITE_CHUNK);
+              for (let fi = 0; fi < frames.length; fi++) {
+                const frame = frames[fi];
+                // Before the next frame, wait for this one's I echo. A frame that arrives while the
+                // firmware is still moving to the previous one is wiped by resetCmd() (tools.h:197) and
+                // then read as "Undefined token!" (reaction.h:1562): the 2nd half of every split I was lost.
+                const from = fi < frames.length - 1 ? transport.serialBuffer.length : null;
                 for (let offset = 0; offset < frame.length; offset += BLE_WRITE_CHUNK) {
                   const chunk = frame.slice(offset, offset + BLE_WRITE_CHUNK);
                   if (
@@ -5120,6 +5129,9 @@
                   } else {
                     await rx.writeValue(chunk);
                   }
+                }
+                if (from != null) {
+                  await transport.waitForToken("I", BLE_SPLIT_ECHO_MS, from).catch(() => {});
                 }
               }
             });
