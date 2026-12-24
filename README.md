@@ -72,6 +72,7 @@ Each hand drives the legs on its own side. Bend and straighten your fingers in r
 - The robot's head moves like your reflection.
 - On screen, the app marks your head with a line between your ears and a ring on your nose, and colours your left thumb orange.
 - If your face or thumb drops out of view, the head or tail holds still; your fingers keep driving the legs.
+- Press **🧍 Stand** to get the robot back in its standing position; do the start step again to take control.
 - Nybble Q's head and tail settings are first guesses. If they move the wrong way or too little, see Troubleshooting.
 
 ### 4. Body Follow (Quaddle)
@@ -92,7 +93,7 @@ The robot reacts to where you are: its eyes follow you, it leans toward you, and
 3. Make sure the page opens in **Chrome**. Click **Open Camera** and allow camera access.
 4. Connect your robot (next section), then follow the on-screen prompts to get ready.
 5. Give the robot room so it can't walk off the table. A long rectangular box makes a good track.
-6. **🧍 Stand** puts the robot back in its standing pose at any time. Control resumes after you do the start step again.
+6. **🧍 Stand** gets the robot back in its standing position at any time: use it when a session leaves the legs (or Nybble Q's head and tail) in an odd pose, or before the next person takes over. It also pauses tracking, so the robot stays standing until you do the start step again.
 
 Web files live under **`app/`** so you do not double-click `index.html` by mistake. Keep the server window open while demoing.
 
