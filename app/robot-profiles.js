@@ -4,7 +4,7 @@
 
 /** Tracking modes. elbow = Elbow & Knee (stretch), upper = Upper Body (OpenCat-Imitation),
  *  finger = Finger, eye = Body Follow. Keep in step with POSE_CONTROLLERS in app/index.html. */
-export const TRACK_MODES = ["elbow", "upper", "finger", "eye"];
+export const TRACK_MODES = ["elbow", "upper", "finger", "fingerStep", "eye"];
 
 /** OpenCat-Imitation, Nybble (opencat_imitation/control.py). */
 const NYBBLE_IMITATION = {
@@ -38,7 +38,7 @@ export const ROBOT_PROFILES = {
     limits: null,
     gaitJoints: [2, 3, 4, 5],
     gaitSigns: [1, 1, 1, 1],
-    modes: ["elbow", "finger", "eye"],
+    modes: ["elbow", "finger", "fingerStep", "eye"], // fingerStep lift direction on Quaddle: unverified
     // Finger mode lifts: straight → neutral, full bend → neutral + 25° (per leg, gaitSigns +1).
     fingerLift: [{ 2: 30 }, { 3: 30 }, { 4: 50 }, { 5: 50 }],
     standCmd: { token: "k", params: ["up"], label: "kup" }, // standing pose; kup on Quaddle firmware: unverified
@@ -63,7 +63,7 @@ export const ROBOT_PROFILES = {
     gaitJoints: [8, 9, 10, 11],
     gaitSigns: [1, 1, 1, 1], // flip one to -1 if that leg swings the wrong way (unverified on hardware)
     // Upper Body (OpenCat-Imitation) hidden 2026-12-23: unstable on hardware. Code kept; add "upper" back to show it.
-    modes: ["finger"],
+    modes: ["finger", "fingerStep"],
     standCmd: { token: "k", params: ["up"], label: "kup" }, // standing pose (Instinct*.h `up`)
     imitation: NYBBLE_IMITATION,
     // Finger mode: the head (joints 0, 1) follows the player's head (headFollowAngles). Gains unverified;
@@ -102,7 +102,7 @@ export const ROBOT_PROFILES = {
     gaitJoints: [8, 9, 10, 11],
     gaitSigns: [1, 1, 1, 1], // flip one to -1 if that leg swings the wrong way (unverified on hardware)
     // Upper Body (OpenCat-Imitation) hidden 2026-12-23: unstable on hardware. Code kept; add "upper" back to show it.
-    modes: ["finger"],
+    modes: ["finger", "fingerStep"],
     standCmd: { token: "k", params: ["up"], label: "kup" }, // standing pose (Instinct*.h `up`)
     imitation: NYBBLE_IMITATION,
     initCmds: [], // g, G and z are toggles on this firmware: send nothing
@@ -133,7 +133,7 @@ export const ROBOT_PROFILES = {
     ],
     gaitJoints: [8, 9, 10, 11],
     gaitSigns: [1, 1, 1, 1], // unverified on hardware
-    modes: ["finger"],
+    modes: ["finger", "fingerStep"],
     standCmd: { token: "k", params: ["up"], label: "kup" },
     imitation: null,
     initCmds: [], // g, G and z are toggles on this firmware: send nothing
@@ -162,7 +162,7 @@ export const ROBOT_PROFILES = {
     ],
     gaitJoints: [8, 9, 10, 11],
     gaitSigns: [1, 1, 1, 1], // unverified on hardware
-    modes: ["finger"],
+    modes: ["finger", "fingerStep"],
     standCmd: { token: "k", params: ["up"], label: "kup" },
     imitation: null,
     initCmds: [{ token: "g", params: ["b"], label: "gb" }],
@@ -209,9 +209,26 @@ export function applyFingerHead(profile, values, head) {
 }
 
 /** The mode to use on this profile: the current one if allowed, else the other pose mode, else Finger. */
+/** Both Finger modes share hands, head and tail tracking; they differ in how fingers drive the legs. */
+export function isFingerMode(mode) {
+  return mode === "finger" || mode === "fingerStep";
+}
+
+/**
+ * Head/tail as sent, given the Mirror switch. mirrored = true: unchanged (the robot moves like the
+ * player's reflection). false: negate head pan (the whole filtered pan, roll term included) and the
+ * tail; tilt is not a left/right mirror. Returns fresh values; null/undefined stay null.
+ */
+export function mirrorHeadTail(head, tail, mirrored) {
+  const s = mirrored ? 1 : -1;
+  const outHead = head ? { pan: head.pan == null ? null : s * head.pan, tilt: head.tilt } : null;
+  const outTail = tail == null ? null : s * tail;
+  return { head: outHead, tail: outTail };
+}
+
 export function fallbackMode(profile, mode) {
   if (profile.modes.includes(mode)) return mode;
-  const swap = { elbow: "upper", upper: "elbow" }[mode];
+  const swap = { elbow: "upper", upper: "elbow", finger: "fingerStep", fingerStep: "finger" }[mode];
   if (swap && profile.modes.includes(swap)) return swap;
   return profile.modes.includes("finger") ? "finger" : profile.modes[0];
 }

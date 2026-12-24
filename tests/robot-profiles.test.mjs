@@ -27,6 +27,8 @@ import {
   imitationValues,
   fallbackMode,
   TRACK_MODES,
+  isFingerMode,
+  mirrorHeadTail,
   deadbandUpdate,
   changedEnough,
   flipLikeOriginal,
@@ -274,12 +276,42 @@ test("Nybble finger deltas move the four shoulders from balance; knees and head 
 const BT = ROBOT_PROFILES.bittle;
 const BX = ROBOT_PROFILES.bittleX;
 
-test("Quaddle keeps its modes; the Nybble family has Finger only (Upper Body hidden)", () => {
-  assert.deepEqual(Q.modes, ["elbow", "finger", "eye"]);
-  assert.deepEqual(NQ.modes, ["finger"]);
-  assert.deepEqual(NC.modes, ["finger"]);
-  assert.deepEqual(BT.modes, ["finger"]);
-  assert.deepEqual(BX.modes, ["finger"]);
+test("Quaddle keeps its modes; the Nybble and Bittle families have both Finger modes (Upper Body hidden)", () => {
+  assert.deepEqual(Q.modes, ["elbow", "finger", "fingerStep", "eye"]);
+  assert.deepEqual(NQ.modes, ["finger", "fingerStep"]);
+  assert.deepEqual(NC.modes, ["finger", "fingerStep"]);
+  assert.deepEqual(BT.modes, ["finger", "fingerStep"]);
+  assert.deepEqual(BX.modes, ["finger", "fingerStep"]);
+});
+
+test("fingerStep is a track mode, offered wherever finger is", () => {
+  assert.ok(TRACK_MODES.includes("fingerStep"));
+  for (const p of Object.values(ROBOT_PROFILES)) {
+    assert.equal(p.modes.includes("fingerStep"), p.modes.includes("finger"), p.id);
+  }
+});
+
+test("isFingerMode: finger and fingerStep only", () => {
+  assert.equal(isFingerMode("finger"), true);
+  assert.equal(isFingerMode("fingerStep"), true);
+  for (const m of ["elbow", "upper", "eye", undefined]) assert.equal(isFingerMode(m), false);
+});
+
+test("fallbackMode keeps fingerStep and swaps the two finger modes when one is missing", () => {
+  assert.equal(fallbackMode(ROBOT_PROFILES.nybbleQ, "fingerStep"), "fingerStep");
+  assert.equal(fallbackMode({ modes: ["finger"] }, "fingerStep"), "finger");
+  assert.equal(fallbackMode({ modes: ["fingerStep"] }, "finger"), "fingerStep");
+});
+
+test("mirrorHeadTail: on → unchanged; off → pan and tail negated once, tilt kept, nulls kept, input not mutated", () => {
+  const head = { pan: 12, tilt: -7 };
+  assert.deepEqual(mirrorHeadTail(head, 20, true), { head: { pan: 12, tilt: -7 }, tail: 20 });
+  const off = mirrorHeadTail(head, 20, false);
+  assert.deepEqual(off, { head: { pan: -12, tilt: -7 }, tail: -20 });
+  assert.deepEqual(head, { pan: 12, tilt: -7 }); // cached value untouched
+  assert.notEqual(off.head, head); // fresh object
+  assert.deepEqual(mirrorHeadTail(null, null, false), { head: null, tail: null });
+  assert.deepEqual(mirrorHeadTail({ pan: null, tilt: 3 }, undefined, false), { head: { pan: null, tilt: 3 }, tail: null });
 });
 
 test("Bittle and Bittle X: pan-only head follow, legs on shoulders 8-11", () => {

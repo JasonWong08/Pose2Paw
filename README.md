@@ -21,8 +21,9 @@ A hands-on physical AI demo for classrooms, makerspaces and exhibitions, by [Pet
 |---|---|---|---|
 | Elbow & Knee Tracking | ✓ | — | — |
 | Finger Tracking | ✓ legs | ✓ legs, head (left/right + up/down), tail on Nybble Q | ✓ legs, head (left/right only) |
-| Body Follow | ✓ | — |
-| Upper Body Tracking | — | hidden for now |
+| Finger Step | ✓ legs (unverified) | ✓ legs, head (left/right + up/down), tail on Nybble Q | ✓ legs, head (left/right only) |
+| Body Follow | ✓ | — | — |
+| Upper Body Tracking | — | hidden for now | — |
 
 The mode buttons for modes the selected robot doesn't support are greyed out.
 
@@ -52,7 +53,7 @@ Made for crowded events, where several people in view confuse full-body tracking
 
 [![Two hands make V signs in front of a webcam: index fingers move Quaddle's front legs and middle fingers its back legs; then visitors at an event steer Quaddle along a cardboard box track](media/finger-tracking.gif)](https://youtu.be/kbk8TnLfSDU)
 
-**To start:** hold up both hands, palms to the camera, in a V sign (index and middle fingers up), and hold through 3-2-1. For Nybble Q, face the camera too, so its head can follow yours (the countdown doesn't wait for your head).
+**To start:** hold up both hands, palms to the camera, in a V sign (index and middle fingers up), and hold through 3-2-1. For Nybble Q, face the camera too: the countdown waits until the app has found your head.
 
 **What moves what:**
 
@@ -65,7 +66,7 @@ Made for crowded events, where several people in view confuse full-body tracking
 | Head: tilt toward a shoulder | — | head turns a little that way |
 | Left thumb: out or tucked in | — | tail swings |
 
-Each hand drives the legs on its own side. Bend a finger down and its leg lifts forward; straighten it and the leg lands. Each leg is either up or down, nothing in between.
+Each hand drives the legs on its own side. Bend and straighten your fingers in rhythm and the robot walks, trots or bounds.
 
 **Good to know:**
 - Your head and thumb positions at READY count as straight ahead and tail centred.
@@ -73,7 +74,16 @@ Each hand drives the legs on its own side. Bend a finger down and its leg lifts 
 - On screen, the app marks your head with a line between your ears and a ring on your nose, and colours your left thumb orange.
 - If your face or thumb drops out of view, the head or tail holds still; your fingers keep driving the legs.
 - Press **🧍 Stand** to get the robot back in its standing position; do the start step again to take control.
+- Press **🪞 Mirror** to switch mirroring off: the head and tail then turn the same way you do instead of like your reflection. The setting is kept after a reload.
 - Nybble Q's head and tail settings are first guesses. If they move the wrong way or too little, see Troubleshooting.
+
+### Finger Step (Quaddle, Nybble, Nybble Q, Bittle, Bittle X)
+
+**Finger Step** on the mode dial uses the same hands, but each leg is either up or down. Bend a finger down (past about 40% of its range, for 3 frames) and its leg lifts forward to a high step; straighten it (below about 35%) and the leg lands. In between, the leg stays as it is.
+
+- Hands alone are enough to start; the head follows once the app sees it, with steadier, slower smoothing than Finger Tracking.
+- The thumb, tail, 🧍 Stand and 🪞 Mirror work as in Finger Tracking.
+- The lift poses were checked on Nybble Q and Bittle X; Quaddle, classic Nybble and Bittle lift poses are untested.
 
 ### 4. Body Follow (Quaddle)
 
@@ -169,10 +179,10 @@ Physical AI is AI that perceives the real world and acts in it through a body. H
   gaitJoints: [a, b, c, d],      // joints driven by Elbow & Knee's 4-value ±25° gait output
                                  //   [L-Elbow, R-Elbow, R-Knee, L-Knee]
   gaitSigns: [1, 1, 1, 1],       // ±1 per gaitJoints entry; -1 reverses that leg's swing
-  fingerLift: [                  // required: Finger mode 0..1 lift target per leg [LF, RF, RB, LB]
+  fingerLift: [                  // required: Finger Step 0..1 lift target per leg [LF, RF, RB, LB]
     { 8: 59, 12: 13 }, ...       // joint id → lifted pose angle (ground = profile neutral)
   ],
-  modes: ["elbow", "upper", "finger", "eye"], // allowed tracking modes (TRACK_MODES); others are greyed out
+  modes: ["elbow", "upper", "finger", "fingerStep", "eye"], // allowed tracking modes (TRACK_MODES); others are greyed out
   imitation: { headTiltOffset, backShoulder, backKneeBase, backKneeSpineDiv } | null,
   fingerHead: { panJoint, tiltJoint, panGain, rollGain, tiltGain, panSign, tiltSign, visMin }, // optional: Finger mode head follow; tiltJoint null = pan only
   fingerTail: { joint, gain, range, deadzone, tailSign },                // optional: Finger mode left thumb → tail
@@ -185,13 +195,13 @@ Physical AI is AI that perceives the real world and acts in it through a body. H
 4. If the robot needs a new body-pose mapping, add a mode to `TRACK_MODES` in `app/robot-profiles.js`, a controller for it to `POSE_CONTROLLERS` in `app/index.html`, a button to the mode dial, and the mode to the profile's `modes`. `"elbow"` (Quaddle) and `"upper"` (Nybble Q, Nybble) exist so far. `"upper"` needs `jointIds` to be exactly `[0, 1, 8, 9, 10, 11, 12, 13, 14, 15]`, and its arm and neck offsets (60, 75) are Nybble's and are written into `app/robot-profiles.js`. A robot with other joints or offsets (Bittle X, for example) needs its own mapping or more `imitation` constants.
 5. Add a test block for the robot in `tests/robot-profiles.test.mjs`.
 
-In Elbow & Knee mode, each of the 4 `gaitJoints` swings ±25° around its `neutral` value, so pick `neutral` as the centre of the motion you want. In Finger mode, each leg switches between `neutral` (ground) and the profile's `fingerLift` target (walking max-lift pose) using the per-leg hysteresis state machine.
+In Elbow & Knee mode, each of the 4 `gaitJoints` swings ±25° around its `neutral` value, so pick `neutral` as the centre of the motion you want. Finger Tracking uses the same ±25° swing around `neutral`. In Finger Step, each leg switches between `neutral` (ground) and the profile's `fingerLift` target (walking max-lift pose) using the per-leg hysteresis state machine.
 
 ## FAQ
 
 **Do I need to write code?** No. Open the page, connect the robot and move.
 
-**Which robots does it work with?** [Quaddle](https://www.petoi.com/pages/quaddle-educational-robot-kit?utm_source=github&utm_medium=readme&utm_campaign=camwalkinggame). The mapping is written for Quaddle's four leg joints, one per elbow and knee. **[Nybble Q](https://www.petoi.com/products/petoi-nybble-q-robot-cat?utm_source=github&utm_medium=readme&utm_campaign=camwalkinggame) (experimental)** also works, in Finger mode: index fingers move the front legs, middle fingers the back legs, its head follows yours and your left thumb swings its tail. (An Upper Body mode ported from [OpenCat-Imitation](https://github.com/PetoiCamp/OpenCat-Imitation) is built but hidden.) Elbow & Knee and Body Follow are Quaddle-only. **Classic Nybble on the NyBoard (experimental)** gets the Finger mode legs (not the head or tail yet), over USB or the NyBoard Bluetooth dongle. Bittle isn't supported yet, and we'd welcome a pull request that adds it (see "Adding a robot"). The Nybble Q profile in `app/robot-profiles.js` is the closest example to copy. (Our earlier [OpenCat Imitation demo](https://docs.petoi.com/applications/opencat-imitation-tutorial), which had Nybble imitate human body movements, is legacy code and no longer maintained.)
+**Which robots does it work with?** [Quaddle](https://www.petoi.com/pages/quaddle-educational-robot-kit?utm_source=github&utm_medium=readme&utm_campaign=camwalkinggame). The mapping is written for Quaddle's four leg joints, one per elbow and knee. **[Nybble Q](https://www.petoi.com/products/petoi-nybble-q-robot-cat?utm_source=github&utm_medium=readme&utm_campaign=camwalkinggame) (experimental)** also works, in Finger mode: index fingers move the front legs, middle fingers the back legs, its head follows yours and your left thumb swings its tail. (An Upper Body mode ported from [OpenCat-Imitation](https://github.com/PetoiCamp/OpenCat-Imitation) is built but hidden.) Elbow & Knee and Body Follow are Quaddle-only. **Classic Nybble on the NyBoard (experimental)** gets the Finger mode legs and head (no tail), over USB or the NyBoard Bluetooth dongle. **Bittle** and **Bittle X (experimental)** get the Finger mode legs and left/right head turning; only Bittle X's Finger Step legs have been checked on a robot. The Nybble Q profile in `app/robot-profiles.js` is the closest example to copy. (Our earlier [OpenCat Imitation demo](https://docs.petoi.com/applications/opencat-imitation-tutorial), which had Nybble imitate human body movements, is legacy code and no longer maintained.)
 
 **Which browsers work?** Chrome (it uses Web Serial and Web Bluetooth). We haven't tested other browsers.
 
