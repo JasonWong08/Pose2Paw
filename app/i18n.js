@@ -31,7 +31,8 @@ export function loadLang(lang) {
     const url = new URL(`./i18n/${lang}.json`, import.meta.url);
     pending.set(
       lang,
-      fetch(url)
+      // no-cache: revalidate, so an updated translation shows without a hard reload.
+      fetch(url, { cache: "no-cache" })
         .then((r) => {
           if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
           return r.json();
