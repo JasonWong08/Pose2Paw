@@ -22,6 +22,7 @@ const NYBBLE_IMITATION = {
   ],
   // Angles whose imitationValues() equal prepare's last frame: the stream starts where the sit-up ends.
   seed: { neckH: 0, neckV: -9, shoulderL: -47, shoulderR: -47, elbowL: 78, elbowR: 78, spine: 0 },
+  sitUpJointIds: [0, 1, 2, 8, 9, 10, 11, 12, 13, 14, 15], // head, tail, legs: the joints prepare moves on Nybble
   visMin: 0.5, // imitation.py --threshold default
   deadband: 2, // control.py smallAngleThreshold
   sendNorm: 3, // control.py control_loop: send when |Δangles| > 3
@@ -272,4 +273,22 @@ export function flipLikeOriginal(pts) {
     const p = pts[j];
     return p ? { x: -p.x, y: p.y, z: p.z, vis: p.vis } : p;
   });
+}
+
+/**
+ * prepare's poses as flat I pairs [id, angle, ...] on imitation.sitUpJointIds, one array per frame.
+ * The app sends these one by one instead of the K skill: over Bluetooth, an I after K hung Nybble Q
+ * (3 of 3 runs, serial log 2026-12-23 21:00, 21:14, 21:20).
+ */
+export function sitUpFrames(profile) {
+  const c = profile.imitation;
+  const frames = Math.abs(c.prepare[0]);
+  const start = c.prepare[0] < 0 ? 7 : 4; // a behavior (negative frame count) has 3 loop values
+  const cols = 16 + 4; // 16 angles, then speed, delay, trigger axis, trigger angle
+  const out = [];
+  for (let f = 0; f < frames; f++) {
+    const pose = c.prepare.slice(start + f * cols, start + f * cols + 16);
+    out.push(c.sitUpJointIds.flatMap((id) => [id, pose[id]]));
+  }
+  return out;
 }

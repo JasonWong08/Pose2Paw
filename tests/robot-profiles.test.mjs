@@ -19,6 +19,7 @@ import {
   deadbandUpdate,
   changedEnough,
   flipLikeOriginal,
+  sitUpFrames,
 } from "../app/robot-profiles.js";
 
 const Q = ROBOT_PROFILES.quaddle;
@@ -313,4 +314,21 @@ test("flipLikeOriginal mirrors x and swaps left/right labels, nose stays", () =>
   assert.deepEqual(f[12], { x: -11, y: 111, z: 211, vis: 1 });
   assert.deepEqual(f[2], { x: -5, y: 105, z: 205, vis: 1 }); // left eye ← right eye
   assert.equal(f.length, 33);
+});
+
+test("sitUpFrames: prepare's 5 poses as I pairs on head, tail and legs; frames fit the BLE writer", () => {
+  for (const p of [NQ, NC]) {
+    const frames = sitUpFrames(p);
+    assert.equal(frames.length, 5, p.id);
+    for (let f = 0; f < 5; f++) {
+      const pose = PREPARE_NYBBLE.slice(7 + f * 20, 7 + f * 20 + 16);
+      const ids = [0, 1, 2, 8, 9, 10, 11, 12, 13, 14, 15];
+      assert.deepEqual(frames[f], ids.flatMap((id) => [id, pose[id]]), `${p.id} frame ${f}`);
+      // Round trip through the real encoder and the BLE splitter: every pair arrives.
+      const bytes = Array.from(JSON.parse(encodeCommand("I", frames[f]).slice(6)));
+      const parts = splitIFrame(Uint8Array.from(bytes), 20);
+      const pairs = parts.flatMap((part) => Array.from(part.slice(1, -1)).map((b) => (b > 127 ? b - 256 : b)));
+      assert.deepEqual(pairs, frames[f]);
+    }
+  }
 });

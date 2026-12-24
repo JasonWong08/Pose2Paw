@@ -1612,6 +1612,7 @@
       deadbandUpdate,
       changedEnough,
       flipLikeOriginal,
+      sitUpFrames,
       clampToProfile,
     } from "./robot-profiles.js";
     import { BLE_OPTIONAL_SERVICES, JDY23_UART, openBleUart } from "./ble-uart.js";
@@ -4830,8 +4831,9 @@
     /** Robots that have done the Upper Body sit-up (prepare) and have not stood up since. */
     const seatedRobots = new Set();
     let seatHoldUntil = 0;
-    /** How long the I stream waits for prepare to finish (5 frames at speed 8; unverified, tune on hardware). */
-    const PREPARE_MS = 2500;
+    /** Pause after each sit-up pose (unverified, tune on hardware), and the I stream's wait for all 5. */
+    const SIT_UP_FRAME_MS = 600;
+    const PREPARE_MS = 5 * SIT_UP_FRAME_MS + 800; // + the gyro-off command before the poses
 
     function upperBodyTargets(robotIds) {
       const ids = connectedRobotsOrdered().map((r) => r.id);
@@ -4858,17 +4860,18 @@
         }
         // control.py:101 also sends a C blue flash. Not sent: on Nybble Q without the RGB ultrasonic module,
         // C stopped the robot from answering for about 24 s (serial log 2026-12-23 21:00:18 → 21:00:42).
-        const steps = [
-          { label: "prepare", command: encodeCommand("K", profile.imitation.prepare), token: "K", timeoutMs: PREPARE_MS },
-        ];
-        for (const s of steps) {
+        // prepare's 5 poses as I commands with a pause each, not the K skill: over Bluetooth an I
+        // after K hung Nybble Q in 3 of 3 runs (needs a power cycle). Finger mode's I stream works.
+        const frames = sitUpFrames(profile);
+        for (let f = 0; f < frames.length; f++) {
           try {
-            const via = await sendRobotCommand(s.command, { token: s.token, timeoutMs: s.timeoutMs, robotIds });
-            addConsoleMessage("Sent " + s.label + " → " + via, "good");
+            await sendRobotCommand(encodeCommand("I", frames[f]), { token: "I", timeoutMs: 300, robotIds });
           } catch (e) {
-            addConsoleMessage(s.label + ": " + (e.message || e), "warn");
+            /* the ack is only observed; the pause below paces the poses */
           }
+          await new Promise((r) => setTimeout(r, SIT_UP_FRAME_MS));
         }
+        addConsoleMessage("Sent prepare as " + frames.length + " I poses", "good");
       })();
     }
 
