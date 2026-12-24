@@ -225,7 +225,8 @@ const bytesOf = (command) => new Uint8Array(JSON.parse(command.slice("bytes:".le
 const asCommand = (bytes) => "bytes:" + JSON.stringify(Array.from(bytes));
 
 test("Nybble Q turns gyro balance off on connect (gb sets it; it is not a toggle)", () => {
-  assert.deepEqual(NQ.initCmds.map((c) => encodeCommand(c.token, c.params)), ["gb"]);
+  // Same expression the page sends (index.html initCmds map).
+  assert.deepEqual(NQ.initCmds.map((c) => c.text || encodeCommand(c.token, c.params)), ["gb", "Xu"]);
 });
 
 test("splitIFrame: a 22-byte Nybble Q frame becomes frames of at most 20 bytes, every joint kept", () => {
@@ -691,4 +692,12 @@ test("profileFromBanner: BLE connect banner names the model (longest match wins)
   assert.equal(profileFromBanner("Petoi Nybblep"), "nybble");
   assert.equal(profileFromBanner("hello"), null);
   assert.equal(profileFromBanner("Petoi "), null);
+});
+
+test("Nybble Q connect turns off only the ultrasonic module with plain-text Xu (binary X would send 'u' as byte 0)", () => {
+  const xu = NQ.initCmds.find((c) => c.label === "Xu");
+  assert.ok(xu, "Xu in Nybble Q initCmds");
+  assert.equal(xu.text, "Xu");
+  assert.equal(xu.token, "X"); // the firmware echoes the token X
+  assert.notEqual(encodeCommand(xu.token, xu.params || []), "Xu"); // why text is needed
 });

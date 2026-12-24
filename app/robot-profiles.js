@@ -84,7 +84,12 @@ export const ROBOT_PROFILES = {
     fingerTail: { joint: 2, gain: 2, range: 60, deadzone: 8, tailSign: 1 },
     // gb turns the IMU reactions off (pushed → wkF/bkF, knocked → knock); a bare g would toggle.
     // No z: it toggles random mind, which is off by default.
-    initCmds: [{ token: "g", params: ["b"], label: "gb" }],
+    initCmds: [
+      { token: "g", params: ["b"], label: "gb" },
+      // Ultrasonic module off only (OpenCatEsp32 moduleManager: lowercase = close that module; saved to flash).
+      // Plain text: encodeCommand would send uppercase X as binary, turning "u" into byte 0.
+      { token: "X", params: [], text: "Xu", label: "Xu" },
+    ],
     gyroOffCmd: { token: "g", params: ["b"], label: "gb" }, // also sent before the Upper Body sit-up
   },
   nybble: {

@@ -4283,7 +4283,7 @@
             else addConsoleMessage("Robot not detected; using " + activeProfile().label + " (Robot menu)", "warn");
           }
           const cmds = activeProfile().initCmds.map((c) => ({
-            command: encodeCommand(c.token, c.params),
+            command: c.text || encodeCommand(c.token, c.params),
             token: c.token,
             label: c.label,
           }));
