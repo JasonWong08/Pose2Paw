@@ -1617,6 +1617,7 @@
       flipLikeOriginal,
       sitUpFrames,
       clampToProfile,
+      headFollowAngles,
     } from "./robot-profiles.js";
     import { BLE_OPTIONAL_SERVICES, JDY23_UART, openBleUart } from "./ble-uart.js";
 
@@ -2263,6 +2264,8 @@
       NOSE: 0,
       LEFT_EYE: 2,
       RIGHT_EYE: 5,
+      LEFT_EAR: 7,
+      RIGHT_EAR: 8,
       LEFT_SHOULDER: 11,
       RIGHT_SHOULDER: 12,
       LEFT_ELBOW: 13,
@@ -2391,6 +2394,10 @@
     let stream = null;
     let rafId = 0;
     let lastVideoTime = -1;
+    /** Finger mode head follow: latest head seen by the pose model ({nose, lEar, rEar, t}, client px), or null. */
+    let fingerHeadPts = null;
+    let fingerPoseFrame = 0;
+    const FINGER_HEAD_STALE_MS = 500;
     let fpsFrames = 0;
     let fpsLastMs = performance.now();
     let showConsoleTime = true;
@@ -4062,6 +4069,9 @@
     function resetPlayerCalibration(st) {
       if (!st) return;
       st.calibLocked = false;
+      st.headTiltBase = null; // finger head follow: re-level at the next READY
+      st.headLast = null;
+      if (st.headFilters) st.headFilters.forEach((f) => f.reset());
       if (st.trackers) st.trackers.forEach((tr) => tr.reset());
       if (st.angleFilters) st.angleFilters.forEach((f) => f.reset());
       else if (typeof createAngleFilters === "function") {
@@ -4773,7 +4783,14 @@
         return null;
       }
 
-      const values = gaitValues(activeProfile(), angles.map((v, i) => v - B_BASE[i]));
+      let values = gaitValues(activeProfile(), angles.map((v, i) => v - B_BASE[i]));
+      const head = opts && opts.head;
+      if (head) {
+        // Finger mode head follow: joints 0 (pan) and 1 (tilt) are jointIds[0], [1] on Nybble.
+        values[activeProfile().jointIds.indexOf(0)] = head.pan;
+        values[activeProfile().jointIds.indexOf(1)] = head.tilt;
+        values = clampToProfile(activeProfile(), values);
+      }
       lastControlSnapshot.a = values; // debug HUD prints these per profile joint
       return queueJointValues(values, { queueKey, robotIds, updateHud });
     }
@@ -5835,6 +5852,62 @@
     }
 
     /** Upper Body: neck line, and a ring around the head once nose and both eyes are found. */
+    /** Finger mode: keep the head (nose, both ears) of the closest person, judged by shoulder width. */
+    function updateFingerHead(result, now) {
+      const vmin = activeProfile().fingerHead.visMin;
+      let best = null, bestW = -1;
+      for (const lms of (result && result.landmarks) || []) {
+        const g = (i) => {
+          const c = lms[i] && landmarkToClient(lms[i]);
+          return c && c.vis >= vmin ? c : null;
+        };
+        const nose = g(POSE.NOSE), lEar = g(POSE.LEFT_EAR), rEar = g(POSE.RIGHT_EAR);
+        if (!nose || !lEar || !rEar) continue;
+        const ls = lms[POSE.LEFT_SHOULDER] && landmarkToClient(lms[POSE.LEFT_SHOULDER]);
+        const rs = lms[POSE.RIGHT_SHOULDER] && landmarkToClient(lms[POSE.RIGHT_SHOULDER]);
+        const w = ls && rs ? Math.hypot(ls.x - rs.x, ls.y - rs.y) : Math.hypot(lEar.x - rEar.x, lEar.y - rEar.y);
+        if (w > bestW) { bestW = w; best = { nose, lEar, rEar, t: now }; }
+      }
+      if (best) fingerHeadPts = best;
+    }
+
+    /**
+     * Finger mode head pan/tilt for this player, 1€-smoothed. The tilt baseline is taken once READY shows.
+     * Head lost → the last angles (holds). Returns null before the first head after READY.
+     */
+    function fingerHeadAngles(st, now) {
+      const hc = activeProfile().fingerHead;
+      if (!hc) return null;
+      const h = fingerHeadPts && now - fingerHeadPts.t < FINGER_HEAD_STALE_MS ? fingerHeadPts : null;
+      const ready = st.readyGate.phase === READY_PHASE.READY_FLASH || st.readyGate.phase === READY_PHASE.CONTROLLING;
+      if (h && ready) {
+        let raw = headFollowAngles(hc, h.nose, h.lEar, h.rEar, st.headTiltBase ?? 0);
+        if (raw && st.headTiltBase == null) {
+          st.headTiltBase = raw.rawTilt; // the player's natural pose = level
+          raw = headFollowAngles(hc, h.nose, h.lEar, h.rEar, st.headTiltBase);
+        }
+        if (raw) {
+          if (!st.headFilters) st.headFilters = [new OneEuroFilter(1.0, 0.05), new OneEuroFilter(1.0, 0.05)];
+          st.headLast = { pan: st.headFilters[0].filter(raw.pan, now), tilt: st.headFilters[1].filter(raw.tilt, now) };
+        }
+      }
+      return st.headLast || null;
+    }
+
+    function drawFingerHead() {
+      const h = fingerHeadPts;
+      if (!h || performance.now() - h.t >= FINGER_HEAD_STALE_MS) return;
+      ctx.beginPath();
+      ctx.moveTo(h.lEar.x, h.lEar.y);
+      ctx.lineTo(h.rEar.x, h.rEar.y);
+      ctx.strokeStyle = LINE.skeleton;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(h.nose.x, h.nose.y, 10, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
     function drawUpperBodyHead(pts) {
       const n = pts[POSE.NOSE], le = pts[POSE.LEFT_EYE], re = pts[POSE.RIGHT_EYE];
       const ls = pts[POSE.LEFT_SHOULDER], rs = pts[POSE.RIGHT_SHOULDER];
@@ -6806,6 +6879,7 @@
 
       if (sample.left) drawHandBones(sample.left);
       if (sample.right) drawHandBones(sample.right);
+      if (activeProfile().fingerHead) drawFingerHead();
 
       const legal = !!(asg && asg.isController && st.readyGate.legal);
       if (asg && asg.isController && !legal) holdPlayerCommands(asg);
@@ -6833,7 +6907,12 @@
         const robotIds =
           controlLayout.mode === "sync" ? null : (asg.robotIds || []).slice();
         if (!st.angleFilters) st.angleFilters = createAngleFilters();
+        const head = fingerHeadAngles(st, now);
+        if (activeProfile().fingerHead) {
+          lines.push(head ? `  head: pan ${head.pan.toFixed(0)}  tilt ${head.tilt.toFixed(0)}` : "  head: not found");
+        }
         updateGaitControl(pitches, {
+          head,
           allowSend: allowSend && queueKey !== "__none__",
           trackers: st.trackers,
           angleFilters: st.angleFilters,
@@ -7835,6 +7914,9 @@
       try {
         prepareOverlayFrame();
         if (fingerMode) {
+          if (activeProfile().fingerHead && poseLandmarker && fingerPoseFrame++ % 2 === 0) {
+            updateFingerHead(poseLandmarker.detectForVideo(video, Math.round(now)), now);
+          }
           renderFingers(handLandmarker.detectForVideo(video, Math.round(now)));
         } else if (trackMode === "eye") {
           renderEyeTracking(
