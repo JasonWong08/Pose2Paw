@@ -4586,6 +4586,7 @@
         } finally {
           if (serial && gen === serialInitGen) serialInitPending = false;
         }
+        if (!serial || gen === serialInitGen) seatConnectedRobotsIfUpper();
       })();
     }
 
@@ -4812,7 +4813,7 @@
         if (ctl.updateHud) statControlEl.textContent = ctl.statusHint || t("waitReady");
         return null;
       }
-      // First control frame for a robot that is still standing: sit it up (control.py:89-101).
+      // Normally seated when Upper Body was chosen; this catches a robot that stood up since (Stand).
       const targets = upperBodyTargets(ctl.robotIds);
       const unseated = targets.filter((id) => !seatedRobots.has(id));
       if (unseated.length) {
@@ -4847,6 +4848,17 @@
     function upperBodyTargets(robotIds) {
       const ids = connectedRobotsOrdered().map((r) => r.id);
       return robotIds == null ? ids : ids.filter((id) => robotIds.includes(id));
+    }
+
+    /**
+     * Upper Body: sit up every connected robot that is still standing, as soon as the mode is chosen or a
+     * robot connects, so the sit-up is done before pairing ends and mirroring starts (Kai, 2026-12-23).
+     */
+    function seatConnectedRobotsIfUpper() {
+      if (trackMode !== "upper") return;
+      const targets = upperBodyTargets(null);
+      const unseated = targets.filter((id) => !seatedRobots.has(id));
+      if (unseated.length) seatRobots(unseated, unseated.length === targets.length ? null : unseated);
     }
 
     /** control.py start: gyro off, the prepare skill (sit up), blue flash. */
@@ -8214,6 +8226,7 @@
       const swapModel = (trackMode === "upper") !== (next === "upper"); // heavy model in Upper Body only
       trackMode = next;
       if (swapModel) initPose();
+      seatConnectedRobotsIfUpper(); // sit up now, not after pairing
       playerStates.clear();
       personTracks = [];
       nextTrackId = 1;
