@@ -156,7 +156,7 @@ export const ROBOT_PROFILES = {
   bittleX: {
     id: "bittleX",
     label: "Bittle X",
-    models: ["Bittle X", "Bittle X+Arm", "Bittle X+VT"], // OpenCatEsp32-Quadruped-Robot, OpenCat.h BITTLE build
+    models: ["Bittle X", "Bittle X+VT"], // OpenCatEsp32-Quadruped-Robot, OpenCat.h BITTLE build (Bittle X+Arm: own profile below)
     // Head pan (joint 0) and legs; no head tilt joint.
     jointIds: [0, 8, 9, 10, 11, 12, 13, 14, 15],
     neutral: [0, 30, 30, 30, 30, 30, 30, 30, 30], // balance/up, InstinctBittleESP.h
@@ -183,6 +183,23 @@ export const ROBOT_PROFILES = {
     ],
   },
 };
+
+// Bittle X+Arm: same legs as Bittle X, but joint 0 drives the arm on that build (no neck servo), so it is
+// left out of jointIds and never sent, and there is no head follow. Arm joints untested with this app.
+{
+  const bx = ROBOT_PROFILES.bittleX;
+  const keep = bx.jointIds.map((j, i) => (j === 0 ? -1 : i)).filter((i) => i >= 0);
+  ROBOT_PROFILES.bittleXArm = {
+    ...bx,
+    id: "bittleXArm",
+    label: "Bittle X+Arm",
+    models: ["Bittle X+Arm"],
+    jointIds: keep.map((i) => bx.jointIds[i]),
+    neutral: keep.map((i) => bx.neutral[i]),
+    limits: keep.map((i) => bx.limits[i]),
+    fingerHead: null,
+  };
+}
 
 /** Clamp to the profile's limits and to ±125 (inside int8 for binary `I`), then round. */
 export function clampToProfile(profile, values) {

@@ -715,3 +715,20 @@ test("headTailFollow: on → unchanged; off → head null (gait values, centred)
   const vals = P.jointIds.map(() => 0);
   assert.deepEqual(applyFingerHead(P, vals, null), applyFingerHead(P, vals, { pan: null, tilt: null }));
 });
+
+test("Bittle X+Arm: own profile, legs only — joint 0 (the arm on that build) is never sent", () => {
+  const A = ROBOT_PROFILES.bittleXArm;
+  assert.ok(A, "bittleXArm profile");
+  assert.equal(profileIdFromReply("Bittle X+Arm\n"), "bittleXArm");
+  assert.equal(profileFromBanner("Petoi Bittle X+Arm B01_260101"), "bittleXArm");
+  assert.equal(profileIdFromReply("Bittle X\n"), "bittleX");
+  assert.ok(!ROBOT_PROFILES.bittleX.models.includes("Bittle X+Arm"));
+  assert.ok(!A.jointIds.includes(0));
+  assert.equal(A.fingerHead, null);
+  assert.equal(A.neutral.length, A.jointIds.length);
+  assert.equal(A.limits.length, A.jointIds.length);
+  assert.deepEqual(A.gaitJoints, ROBOT_PROFILES.bittleX.gaitJoints);
+  assert.deepEqual(A.modes, ROBOT_PROFILES.bittleX.modes);
+  // Head follow can't reach joint 0: the sent joints are the profile's jointIds.
+  assert.deepEqual(applyFingerHead(A, A.neutral, { pan: 40, tilt: null }), A.neutral);
+});
