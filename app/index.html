@@ -1414,7 +1414,8 @@
         <button type="button" id="quickConnectBtn" data-i18n="quickConnect">Wi-Fi Connect</button>
         <select id="langSelect" aria-label="Language">
           <option value="en" lang="en">English</option>
-          <option value="zh" lang="zh-CN">中文</option>
+          <option value="zh" lang="zh-CN">简体中文</option>
+          <option value="zh-Hant" lang="zh-Hant">繁體中文</option>
           <option value="fr" lang="fr">Français</option>
           <option value="es" lang="es">Español</option>
           <option value="ja" lang="ja">日本語</option>
@@ -1796,6 +1797,14 @@
       }
       return saved && ROBOT_PROFILES[saved] ? saved : "quaddle";
     })();
+    /** False until a robot is picked in the menu or detected (first visit): no setup commands go to a guessed robot. */
+    let robotProfileKnown = (() => {
+      try {
+        return !!ROBOT_PROFILES[localStorage.getItem(ROBOT_PROFILE_STORAGE_KEY)];
+      } catch {
+        return false;
+      }
+    })();
     function activeProfile() {
       return ROBOT_PROFILES[robotProfileId];
     }
@@ -1803,6 +1812,8 @@
     function setRobotProfile(id, { source = "menu" } = {}) {
       if (!ROBOT_PROFILES[id]) return;
       const changed = id !== robotProfileId;
+      const wasKnown = robotProfileKnown;
+      robotProfileKnown = true;
       robotProfileId = id;
       try {
         localStorage.setItem(ROBOT_PROFILE_STORAGE_KEY, id);
@@ -1823,7 +1834,7 @@
         "Robot: " + activeProfile().label + (source === "detected" ? " (detected)" : ""),
         "good"
       );
-      if (changed && source === "menu") {
+      if ((changed || !wasKnown) && source === "menu") {
         // Already connected: the new robot's init commands (Quaddle: z1, gb) would otherwise wait for a reconnect.
         // Same robots the joint commands go to: with USB and Wi-Fi both open, USB is only a monitor.
         for (const r of connectedRobotsOrdered()) {
@@ -4204,9 +4215,13 @@
     async function detectRobotProfile(gen) {
       if (!transport.isConnected()) return null;
       const from = transport.serialPos();
-      // Ask twice: the board may still be booting when the port opens. A late first reply still counts.
-      for (let attempt = 0; attempt < 2; attempt++) {
-        await transport.send("?", { addNewline: true, logConsole: false, logSerial: false });
+      // Ask up to 3 times: the board may still be booting when the port opens. A late reply still counts.
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          await transport.send("?", { addNewline: true, logConsole: false, logSerial: false });
+        } catch {
+          /* an echo timeout must not lose a model reply that does arrive: keep reading */
+        }
         const start = Date.now();
         while (Date.now() - start < MODEL_QUERY_TIMEOUT_MS) {
           if (gen !== serialInitGen || !transport.isConnected()) return null;
@@ -4276,7 +4291,7 @@
               logConsole: false,
               logSerial: false,
             })
-            .then(() => "serial");
+            .then(() => (transport.isBle() ? "ble" : "serial"));
         }
         return sendRobotCommand(item.command, {
           token: item.token,
@@ -4297,7 +4312,12 @@
             }
             if (gen !== serialInitGen) return; // a newer connect took over
             if (id) setRobotProfile(id, { source: "detected" });
-            else addConsoleMessage("Robot not detected; using " + activeProfile().label + " (Robot menu)", "warn");
+            else if (robotProfileKnown) addConsoleMessage("Robot not detected; using " + activeProfile().label + " (Robot menu)", "warn");
+          }
+          if (!robotProfileKnown) {
+            // First visit and no model reply: Quaddle's z1/gb are toggles on other firmware, so send nothing yet.
+            addConsoleMessage("Robot not detected: pick your robot in the Robot menu (setup commands are sent then)", "warn");
+            return;
           }
           const cmds = activeProfile().initCmds.map((c) => ({
             command: c.text || encodeCommand(c.token, c.params),
@@ -5140,6 +5160,7 @@
       // robot keeps the last stick value forever, and disconnecting first guarantees
       // they never arrive.
       if (trackMode === "eye") await releaseEyeLook();
+      const wasBle = transport.isBle();
       await transport.disconnect();
       refreshConnectedUi();
       addConsoleMessage(wasBle ? "Bluetooth disconnected" : "Serial disconnected", "warn");
