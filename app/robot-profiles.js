@@ -17,6 +17,7 @@ export const ROBOT_PROFILES = {
     gaitJoints: [2, 3, 4, 5],
     gaitSigns: [1, 1, 1, 1],
     modes: ["elbow", "finger", "eye"],
+    standCmd: { token: "k", params: ["up"], label: "kup" }, // standing pose; kup on Quaddle firmware: unverified
     imitation: null,
     initCmds: [
       { token: "z", params: ["1"], label: "z1" },
@@ -38,6 +39,7 @@ export const ROBOT_PROFILES = {
     gaitJoints: [8, 9, 10, 11],
     gaitSigns: [1, 1, 1, 1], // flip one to -1 if that leg swings the wrong way (unverified on hardware)
     modes: ["upper", "finger"], // Upper Body = OpenCat-Imitation; no Elbow & Knee, no Body Follow
+    standCmd: { token: "k", params: ["up"], label: "kup" }, // standing pose (Instinct*.h `up`)
     imitation: { headTiltOffset: -45, backShoulder: -45, backKneeBase: -30, backKneeSpineDiv: 2 }, // control.py, Nybble
     // gb turns the IMU reactions off (pushed → wkF/bkF, knocked → knock); a bare g would toggle.
     // No z: it toggles random mind, which is off by default.
@@ -58,6 +60,7 @@ export const ROBOT_PROFILES = {
     gaitJoints: [8, 9, 10, 11],
     gaitSigns: [1, 1, 1, 1], // flip one to -1 if that leg swings the wrong way (unverified on hardware)
     modes: ["upper", "finger"], // Upper Body = OpenCat-Imitation; no Elbow & Knee, no Body Follow
+    standCmd: { token: "k", params: ["up"], label: "kup" }, // standing pose (Instinct*.h `up`)
     imitation: { headTiltOffset: -45, backShoulder: -45, backKneeBase: -30, backKneeSpineDiv: 2 }, // control.py, Nybble
     initCmds: [], // g, G and z are toggles on this firmware: send nothing
   },

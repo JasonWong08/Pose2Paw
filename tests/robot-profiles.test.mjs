@@ -44,6 +44,7 @@ test("every profile is self-consistent", () => {
       // imitationValues() and the neutral seed in updateImitationPoseControl() use this order.
       assert.deepEqual(p.jointIds, [0, 1, 8, 9, 10, 11, 12, 13, 14, 15], `${p.id}: imitation joint order`);
     }
+    assert.ok(p.standCmd && typeof p.standCmd.token === "string", `${p.id}: standCmd`);
     assert.equal(p.gaitSigns.length, 4, `${p.id}: 4 gait signs`);
     for (const s of p.gaitSigns) assert.ok(s === 1 || s === -1, `${p.id}: gait sign ±1`);
     assert.deepEqual(clampToProfile(p, p.neutral), p.neutral, `${p.id}: neutral within limits`);
@@ -253,4 +254,10 @@ test("fallbackMode keeps an allowed mode and swaps the pose modes", () => {
 test("profileIdFromReply tells Nybble from Nybble Q", () => {
   assert.equal(profileIdFromReply("noise\r\nNybble\r\nN_260806\r\n"), "nybble");
   assert.equal(profileIdFromReply("Nybble Q\r\n"), "nybbleQ");
+});
+
+test("Stand sends the firmware's up skill", () => {
+  for (const p of Object.values(ROBOT_PROFILES)) {
+    assert.equal(encodeCommand(p.standCmd.token, p.standCmd.params), "kup", p.id);
+  }
 });
