@@ -95,7 +95,8 @@
       color: #e6edf3;
     }
     #btnHelp,
-    #btnResetCalib {
+    #btnResetCalib,
+    #btnStand {
       font: inherit;
       font-size: 0.85rem;
       font-weight: 500;
@@ -109,7 +110,8 @@
       margin-top: 0.1rem;
     }
     #btnHelp:hover,
-    #btnResetCalib:hover { background: #30363d; }
+    #btnResetCalib:hover,
+    #btnStand:hover { background: #30363d; }
     .ip-block {
       display: flex;
       flex-direction: column;
@@ -1357,6 +1359,7 @@
         </label>
         <button type="button" id="btnHelp" data-i18n="helpBtn" data-i18n-title="helpTitle">❓ Help</button>
         <button type="button" id="btnResetCalib" data-i18n="reset" data-i18n-title="resetTitle">Reset</button>
+        <button type="button" id="btnStand" data-i18n="stand" data-i18n-title="standTitle">🧍 Stand</button>
         <button
           type="button"
           id="btnRotateCamera"
@@ -1712,6 +1715,8 @@
           "</ol>",
         reset: "Reset",
         resetTitle: "Clear stretch calibration and restart ready",
+        stand: "🧍 Stand",
+        standTitle: "Put the robot back in its standing pose; tracking waits for the ready step again",
         resetHud: "Reset calib",
         rotateCamera: "↺ 90°",
         rotateCameraTitle: "Rotate camera view 90° counterclockwise",
@@ -1921,6 +1926,8 @@
           "</ol>",
         reset: "Reset",
         resetTitle: "清空舒展标定并重新准备",
+        stand: "🧍 站立",
+        standTitle: "让机器人回到站立姿势；之后需重新完成准备动作",
         resetHud: "Reset 标定",
         rotateCamera: "↺ 90°",
         rotateCameraTitle: "摄像头视图逆时针旋转 90°",
@@ -8220,6 +8227,21 @@
     document.getElementById("helpOverlay").addEventListener("click", hideHelpDialog);
 
     btnResetCalib.addEventListener("click", resetCalibration);
+
+    /** Standing pose (profile.standCmd), then every player redoes the ready step before control resumes. */
+    function standRobot() {
+      if (window.EYE_TUNE.walk) toggleEyeWalk(); // Step off (also ends a walk burst)
+      resetCalibration(); // clears queues and restarts every player's ready step
+      const c = activeProfile().standCmd;
+      if (!connectedRobotsOrdered().length) {
+        addConsoleMessage("Stand: " + t("notConnected"), "warn");
+        return;
+      }
+      sendRobotCommand(encodeCommand(c.token, c.params), { token: c.token })
+        .then((via) => addConsoleMessage("Sent " + c.label + " → " + via, "good"))
+        .catch((e) => addConsoleMessage(c.label + " failed: " + (e.message || e), "warn"));
+    }
+    document.getElementById("btnStand").addEventListener("click", standRobot);
     document.getElementById("btnResetCalibHud").addEventListener("click", resetCalibration);
     btnRotateCamera.addEventListener("click", rotateCameraView);
     windowsToggle.addEventListener("click", () => {
