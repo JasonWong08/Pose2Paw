@@ -21,7 +21,9 @@ A hands-on physical AI demo for classrooms, makerspaces and exhibitions, by [Pet
 
 Stand in front of the webcam. Your left and right elbows and knees map to the robot's four leg joints. The app reads each limb's 3D angle from the side (sagittal pitch), not its flat angle on the camera image. Moving your limbs in the right rhythm makes the robot walk, which turns gait coordination into something you feel, not a formula.
 
-### 2. Upper Body Tracking (Nybble family)
+### 2. Upper Body Tracking (Nybble family, hidden for now)
+
+**Hidden in the app since 2026-12-23:** too unstable on Nybble Q. The code stays; to show it again, add `"upper"` to a profile's `modes`. What follows describes it as built.
 
 For Nybble Q and classic Nybble, which use it in place of Elbow & Knee Tracking. Your head turns and tilts the robot's head, your arms move its front legs, and twisting your torso moves its back legs. Ported from [OpenCat-Imitation](https://github.com/PetoiCamp/OpenCat-Imitation).
 
@@ -38,6 +40,8 @@ Porting notes. These follow `control.py`: 3D landmarks, confidence 0.5, a 2° de
 ### 3. Finger Tracking
 
 Built for crowded events, where several people in view confuse full-body tracking. Hold both hands up: index fingers drive the front legs, middle fingers the back legs, and each hand controls its own side. With the right timing and amplitude, Quaddle can walk, trot or bound.
+
+On **Nybble Q**, the robot's head also follows yours: turn your head left or right and it pans, look up or down and it tilts. The app finds your nose and ears with the pose model while your hands drive the legs. Your head position at READY counts as level. The head moves like your reflection; the strength and direction are first guesses (`fingerHead` in `app/robot-profiles.js`).
 
 [![Two hands make V signs in front of a webcam: index fingers move Quaddle's front legs and middle fingers its back legs; then visitors at an event steer Quaddle along a cardboard box track](media/finger-tracking.gif)](https://youtu.be/kbk8TnLfSDU)
 
@@ -149,7 +153,7 @@ In Finger mode and in Elbow & Knee mode, each of the 4 `gaitJoints` swings ±25�
 
 **Do I need to write code?** No. Open the page, connect the robot and move.
 
-**Which robots does it work with?** [Quaddle](https://www.petoi.com/pages/quaddle-educational-robot-kit?utm_source=github&utm_medium=readme&utm_campaign=camwalkinggame). The mapping is written for Quaddle's four leg joints, one per elbow and knee. **Nybble Q (experimental)** also works: in Upper Body mode it moves the head, front legs and torso twist, ported from [OpenCat-Imitation](https://github.com/PetoiCamp/OpenCat-Imitation), and in Finger mode index fingers move the front legs and middle fingers the back legs. Elbow & Knee and Body Follow are Quaddle-only. **Classic Nybble on the NyBoard (experimental)** works the same way, over USB or the NyBoard Bluetooth dongle. Bittle isn't supported yet, and we'd welcome a pull request that adds it (see "Adding a robot"). A good starting point is our earlier [OpenCat Imitation demo](https://docs.petoi.com/applications/opencat-imitation-tutorial), which had Nybble imitate human body movements ([code](https://github.com/PetoiCamp/OpenCat-Imitation)).
+**Which robots does it work with?** [Quaddle](https://www.petoi.com/pages/quaddle-educational-robot-kit?utm_source=github&utm_medium=readme&utm_campaign=camwalkinggame). The mapping is written for Quaddle's four leg joints, one per elbow and knee. **Nybble Q (experimental)** also works: in Finger mode index fingers move the front legs, middle fingers the back legs, and its head follows yours. (An Upper Body mode ported from [OpenCat-Imitation](https://github.com/PetoiCamp/OpenCat-Imitation) is built but hidden.) Elbow & Knee and Body Follow are Quaddle-only. **Classic Nybble on the NyBoard (experimental)** works the same way, over USB or the NyBoard Bluetooth dongle. Bittle isn't supported yet, and we'd welcome a pull request that adds it (see "Adding a robot"). A good starting point is our earlier [OpenCat Imitation demo](https://docs.petoi.com/applications/opencat-imitation-tutorial), which had Nybble imitate human body movements ([code](https://github.com/PetoiCamp/OpenCat-Imitation)).
 
 **Which browsers work?** Chrome (it uses Web Serial and Web Bluetooth). We haven't tested other browsers.
 
