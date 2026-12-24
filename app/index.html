@@ -45,6 +45,9 @@
       position: relative;
       z-index: 2;
     }
+    .mode-dial-btn[hidden] {
+      display: none;
+    }
     .mode-dial-btn {
       font: inherit;
       font-size: 0.78rem;
@@ -64,6 +67,7 @@
       color: #fff;
       box-shadow: 0 0 0 1px #3fb950, 0 1px 2px rgba(0, 0, 0, 0.45);
     }
+    .mode-dial-btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .mode-dial-btn:focus-visible {
       outline: 2px solid #58a6ff;
       outline-offset: 1px;
@@ -77,8 +81,27 @@
       min-width: 0;
       max-width: 100%;
     }
+    .robot-profile {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.85rem;
+      color: #e6edf3;
+      margin-top: 0.1rem;
+    }
+    .robot-profile select {
+      font: inherit;
+      padding: 0.35rem 0.5rem;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      background: #21262d;
+      color: #e6edf3;
+    }
     #btnHelp,
-    #btnResetCalib {
+    #btnResetCalib,
+    #btnStand,
+    #btnMirror,
+    #btnHeadTail {
       font: inherit;
       font-size: 0.85rem;
       font-weight: 500;
@@ -92,7 +115,10 @@
       margin-top: 0.1rem;
     }
     #btnHelp:hover,
-    #btnResetCalib:hover { background: #30363d; }
+    #btnResetCalib:hover,
+    #btnStand:hover,
+    #btnMirror:hover,
+    #btnHeadTail:hover { background: #30363d; }
     .ip-block {
       display: flex;
       flex-direction: column;
@@ -172,11 +198,13 @@
     .ip-chip button:hover { color: #ffa198; }
     #quickConnectBtn,
     #bleConnectBtn,
+    #usbConnectBtn,
     #langSelect {
       margin-top: 0.1rem;
     }
     #quickConnectBtn,
-    #bleConnectBtn {
+    #bleConnectBtn,
+    #usbConnectBtn {
       font: inherit;
       font-size: 0.85rem;
       font-weight: 600;
@@ -191,6 +219,9 @@
     #quickConnectBtn:hover { background: #2ea043; }
     #bleConnectBtn { background: #1f6feb; }
     #bleConnectBtn:hover { background: #388bfd; }
+    #usbConnectBtn { background: #6e40c9; }
+    #usbConnectBtn:hover { background: #8957e5; }
+    #usbConnectBtn[data-connected="true"] { background: #4CAF50; font-weight: bold; }
     #quickConnectBtn:disabled,
     #bleConnectBtn:disabled { opacity: 0.55; cursor: not-allowed; }
     #quickConnectBtn[data-connected="true"],
@@ -1137,6 +1168,10 @@
       margin: 0 0 0.75rem;
       font-size: 1rem;
     }
+    .wifi-dialog .wifi-link {
+      font: inherit; padding: 0; border: 0; background: none; cursor: pointer;
+      color: #0969da; text-decoration: underline; text-align: left;
+    }
     .wifi-dialog .wifi-desc {
       margin: 0 0 0.75rem;
       font-size: 0.85rem;
@@ -1322,19 +1357,30 @@
     @media (prefers-reduced-motion: reduce) {
       .main { --windows-transition: 0ms; }
     }
+    #btnEyeWalk[hidden], #btnMirror[hidden], #btnHeadTail[hidden] { display: none; }
+    #btnMirror[aria-pressed="false"], #btnHeadTail[aria-pressed="false"] { opacity: 0.55; text-decoration: line-through; }
   </style>
 </head>
 <body>
   <div class="app">
     <header class="top-bar">
       <div class="mode-dial" id="trackModeDial" role="radiogroup" data-i18n-aria="trackModeAria">
-        <button type="button" class="mode-dial-btn" id="modeElbow" role="radio" aria-checked="false" data-i18n="modeElbow">Elbow &amp; Knee Tracking</button>
         <button type="button" class="mode-dial-btn active" id="modeFinger" role="radio" aria-checked="true" data-i18n="modeFinger">Finger Tracking</button>
+        <button type="button" class="mode-dial-btn" id="modeFingerStep" role="radio" aria-checked="false" data-i18n="modeFingerStep">Finger Step</button>
+        <button type="button" class="mode-dial-btn" id="modeElbow" role="radio" aria-checked="false" data-i18n="modeElbow">Elbow &amp; Knee Tracking</button>
+        <button type="button" class="mode-dial-btn" id="modeUpper" hidden role="radio" aria-checked="false" data-i18n="modeUpper">Upper Body Tracking</button>
         <button type="button" class="mode-dial-btn" id="modeEye" role="radio" aria-checked="false" data-i18n="modeEye">Body Follow</button>
       </div>
       <div class="bar-actions">
+        <label class="robot-profile">
+          <span data-i18n="robotLabel">Robot</span>
+          <select id="robotProfileSelect"></select>
+        </label>
         <button type="button" id="btnHelp" data-i18n="helpBtn" data-i18n-title="helpTitle">❓ Help</button>
         <button type="button" id="btnResetCalib" data-i18n="reset" data-i18n-title="resetTitle">Reset</button>
+        <button type="button" id="btnStand" data-i18n="stand" data-i18n-title="standTitle">🧍 Stand</button>
+        <button type="button" id="btnMirror" aria-pressed="true" data-i18n="mirror" data-i18n-title="mirrorTitle">🪞 Mirror</button>
+        <button type="button" id="btnHeadTail" hidden aria-pressed="true" data-i18n-title="headTailFollowTitle">🙂 Head &amp; tail</button>
         <button
           type="button"
           id="btnRotateCamera"
@@ -1345,10 +1391,13 @@
         <button
           type="button"
           id="btnEyeWalk"
+          hidden
           aria-pressed="false"
           data-i18n-title="eyeWalkTitle"
           title="Body Follow mode: let the robot step toward or away from you"
         >🚶 Step: off</button>
+        <button type="button" id="bleConnectBtn" data-i18n="bleConnect" data-i18n-title="bleConnectTitle" title="Chrome searches for a nearby Petoi. Lower latency than Wi-Fi.">Bluetooth</button>
+        <button type="button" id="usbConnectBtn" data-i18n="usbConnect" data-i18n-title="usbConnectTitle">USB</button>
         <div class="ip-block">
           <input
             type="text"
@@ -1358,7 +1407,7 @@
             placeholder="Robot IP"
             spellcheck="false"
             autocomplete="off"
-            title="Robot IP — type and Quick Connect; supports multiple devices"
+            title="Robot IP — type and Wi-Fi Connect; supports multiple devices"
           />
           <div id="connectedIpLabel" class="connected-ip-label">Not connected</div>
           <div
@@ -1368,11 +1417,15 @@
             data-empty="None"
           ></div>
         </div>
-        <button type="button" id="quickConnectBtn" data-i18n="quickConnect">Quick Connect</button>
-        <button type="button" id="bleConnectBtn" data-i18n="bleConnect" data-i18n-title="bleConnectTitle" title="Chrome searches for a nearby Petoi. Lower latency than Wi-Fi.">Bluetooth</button>
+        <button type="button" id="quickConnectBtn" data-i18n="quickConnect">Wi-Fi Connect</button>
         <select id="langSelect" aria-label="Language">
-          <option value="en">🇺🇸 English</option>
-          <option value="zh">🇨🇳 中文</option>
+          <option value="en" lang="en">English</option>
+          <option value="fr" lang="fr">Français</option>
+          <option value="es" lang="es">Español</option>
+          <option value="zh" lang="zh-CN">简体中文</option>
+          <option value="zh-Hant" lang="zh-Hant">繁體中文</option>
+          <option value="ja" lang="ja">日本語</option>
+          <option value="ko" lang="ko">한국어</option>
         </select>
       </div>
     </header>
@@ -1381,9 +1434,9 @@
       <section class="camera-pane" id="cameraPane">
         <div class="setup">
           <div class="panel">
-            <h2 data-i18n="appTitle">Camera · Elbow &amp; Knee Tracking</h2>
+            <h2 data-i18n="appTitle">Control a Petoi robot with your hands and body</h2>
             <p data-i18n="setupDesc">
-              After camera access, track left/right elbows and knees on the left. Connect a Petoi robot on the right (Web Serial, 115200).
+              Open the camera, then pick a mode on the dial at the top left. Finger Tracking, the default, moves the robot's legs with your fingers. Connect the robot by Bluetooth (recommended), USB or Wi-Fi.
             </p>
             <div class="controls">
               <button type="button" class="btn-start" id="btnStart" data-i18n="openCamera" disabled>Open Camera</button>
@@ -1393,8 +1446,8 @@
             <p id="loadStatus">Loading MediaPipe model…</p>
             <p id="err" class="error" role="alert"></p>
             <p class="hint" data-i18n-html="setupHint">
-              Requires HTTPS or <code>localhost</code>. Use a Chromium browser for serial.
-              Example: <code>python3 -m http.server 8765</code>
+              Use Chrome (or another Chromium browser) for Bluetooth and USB. The page needs HTTPS or <code>localhost</code>,
+              for example, in the <code>app</code> folder run <code>python3 -m http.server 8765</code>.
             </p>
             <p class="legend">
               <i class="dot-pose"></i><span data-i18n="legendSkeleton">Skeleton</span>
@@ -1472,7 +1525,7 @@
                   <div class="serial-port-info" id="serialPortInfo" style="display: none;"></div>
                 </div>
                 <div class="button-group">
-                  <button type="button" class="serial-button" id="openSerialBtn" data-i18n="btnConnect">🔌 Connect</button>
+                  <button type="button" class="serial-button" id="openSerialBtn" data-i18n="btnConnect">🔌 Connect USB</button>
                   <button type="button" class="toggle-button active" id="btnSerialTime" style="display: none;" data-i18n="btnTime">🕐 Time</button>
                   <button type="button" class="clear-button" id="closeSerialBtn" style="display: none;" data-i18n="btnClose">❌ Close</button>
                   <button type="button" class="clear-button" id="clearSerialBtn" style="display: none;" data-i18n="btnClear">🗑️ Clear</button>
@@ -1496,7 +1549,7 @@
   <div class="modal-overlay" id="helpOverlay"></div>
   <div class="help-dialog" id="helpDialog" role="dialog" aria-labelledby="helpDialogTitle" aria-modal="true">
     <h3 id="helpDialogTitle" data-i18n="helpTitle">Help</h3>
-    <div class="help-body dark-scrollbar" id="helpBody" data-i18n-html="helpBodyHtml"></div>
+    <div class="help-body dark-scrollbar" id="helpBody"></div>
     <div class="dialog-actions">
       <button type="button" id="helpClose" data-i18n="btnCloseHelp">Close</button>
     </div>
@@ -1535,11 +1588,9 @@
     </form>
   </div>
   <div class="wifi-dialog" id="wifiDialog" role="dialog" aria-labelledby="wifiDialogTitle">
-    <h3 id="wifiDialogTitle" data-i18n="wifiTitle">WiFi Connect</h3>
-    <p class="wifi-desc" data-i18n="wifiDesc">
-      Know the IP? Connect directly.
-      Or use serial to query IP / join WiFi with SSID and password.
-    </p>
+    <h3 id="wifiDialogTitle" data-i18n="wifiTitle">Wi-Fi Connect</h3>
+    <p class="wifi-desc" data-i18n="wifiDesc">Know the IP? Connect directly.</p>
+    <p class="wifi-desc"><button type="button" class="wifi-link" id="wifiOpenSerial" data-i18n="wifiOpenSerial">Or use serial to query IP / join WiFi with SSID and password. →</button></p>
 
     <div class="wifi-section">
       <div class="wifi-label-row">
@@ -1571,439 +1622,80 @@
       HandLandmarker,
       PoseLandmarker,
     } from "./vendor/mediapipe/tasks-vision/vision_bundle.mjs";
+    import { loadLang, langTable, format, pickLang, SUPPORTED_LANGS, HTML_LANG } from "./i18n.js";
+    import {
+      ROBOT_PROFILES,
+      gaitValues,
+      fingerLiftValues,
+      fallbackMode,
+      jointPairs,
+      encodeCommand,
+      splitIFrame,
+      profileIdFromReply,
+      neckAngles,
+      shoulderAngle,
+      elbowAngle,
+      spineAngle,
+      imitationValues,
+      deadbandUpdate,
+      changedEnough,
+      flipLikeOriginal,
+      sitUpFrames,
+      clampToProfile,
+      isFingerMode,
+      mirrorHeadTail,
+      headTailFollow,
+      helpSectionKeys,
+      applyFingerHead,
+      FINGER_BEND_RANGES,
+      FINGER_LIFT_HYSTERESIS,
+      fingerLiftThresholds,
+      stepFingerLift,
+      headFollowAngles,
+      thumbSpreadDeg,
+      tailFromThumb,
+      profileFromBanner,
+    } from "./robot-profiles.js";
+    import {
+      BLE_OPTIONAL_SERVICES,
+      JDY23_UART,
+      openBleUart,
+      SerialLog,
+      waitForToken as waitForTokenIn,
+      createEchoPacedWriter,
+    } from "./ble-uart.js";
 
     const LANG_STORAGE_KEY = "camWalkingGame.lang";
-    const I18N = {
-      en: {
-        appTitle: "Camera · Elbow & Knee Tracking",
-        trackModeAria: "Tracking mode",
-        modeElbow: "Elbow & Knee Tracking",
-        modeFinger: "Finger Tracking",
-        modeEye: "Body Follow",
-        eyeNoFace: "Nobody detected",
-        eyeTracking: "Following you",
-        eyeHintNoBody:
-          "Nobody detected\nStand in front of the camera with your head and shoulders in frame",
-        eyeHintNoShoulders:
-          "Shoulders not visible\nFace the camera and keep both shoulders in frame",
-        eyeHintTooFar: "Too far away\nStep closer until your shoulders fill more of the frame",
-        eyeWalkOff: "🚶 Step: off",
-        eyeWalkOn: "🚶 Step: ON",
-        eyeWalkTitle:
-          "Body Follow mode: robot steps toward you when you approach, back when you retreat. Put a barrier at the table edge first.",
-        helpBtn: "❓ Help",
-        helpTitle: "Help",
-        btnCloseHelp: "Close",
-        helpBodyHtml:
-          "<h4>1. Connect the robot</h4>" +
-          "<ol>" +
-          "<li>Previously used IPs are restored from cache and auto-reconnect on refresh.</li>" +
-          "<li>Use <b>Quick Connect</b>, or open <b>WiFi Connect</b>:" +
-          "<ul>" +
-          "<li><b>Connect IP</b> — connect with a known address</li>" +
-          "<li><b>Query IP</b> — needs serial; fills IP and connects</li>" +
-          "<li><b>Connect WiFi</b> — send SSID/password over serial, then auto-connect when an IP appears</li>" +
-          "</ul></li>" +
-          "<li><b>Bluetooth</b> — Chrome searches for a nearby Petoi (Bittle, Nybble, Quaddle, Petoi, Mini). System pairing is not required. Live joint commands use this BLE serial link, which is quicker than Wi-Fi. Disconnect Bluetooth before using Wi-Fi.</li>" +
-          "<li>Under the IP box: <b>Not connected</b> / <b>Connected</b> reflects online devices only (empty list ≠ connected). Click × on a chip to disconnect and forget that IP.</li>" +
-          "<li>Online IPs are shown fixed under the ready prompt (not following the body).</li>" +
-          "</ol>" +
-          "<h4>2. What serial connection is for</h4>" +
-          "<p>Use <b>Connect</b> in the Serial Monitor (Web Serial, 115200) when the robot is plugged in by USB. Serial is mainly for setup — not required for everyday pose control once WiFi is working:</p>" +
-          "<ul>" +
-          "<li><b>Query the robot IP</b> (<code>w</code>) so you can fill <b>Connect IP</b> / Quick Connect</li>" +
-          "<li><b>Join a WiFi network</b> by sending SSID and password (<b>Connect WiFi</b>)</li>" +
-          "<li><b>Debug</b> with the Serial Monitor: see robot replies and send manual commands</li>" +
-          "</ul>" +
-          "<p>After the robot has WiFi and its IP is known, pose control can run over <b>WebSocket</b> (<code>ws://IP:81</code>) using binary <code>I</code> joint commands (<code>T_INDEXED_SIMULTANEOUS_BIN</code> / <code>b64:</code>). <b>Bluetooth</b> sends the same <code>I</code> bytes as USB, without the WebSocket round trip, so live pose control is quicker. Disconnect Bluetooth before switching back to Wi-Fi.</p>" +
-          "<h4>3. Get ready before control</h4>" +
-          "<p>Keep your full body in frame, then follow the on-screen prompts:</p>" +
-          "<table><thead><tr><th>You see</th><th>Do this</th></tr></thead><tbody>" +
-          "<tr><td><b>Invalid pose!</b></td><td>Stand or sit; keep both elbows and knees fully in frame</td></tr>" +
-          "<tr><td><b>Extend…</b></td><td>Fully extend arms and legs; raise elbows above the shoulders</td></tr>" +
-          "<tr><td><b>Get Ready 3→2→1</b></td><td>Keep the stretch (elbows above shoulders)</td></tr>" +
-          "<tr><td><b>READY!</b></td><td>Control starts; you may lower your arms</td></tr>" +
-          "</tbody></table>" +
-          "<ul>" +
-          "<li>If you drop your arms during countdown, preparation restarts.</li>" +
-          "<li>Invalid pose / leaving the frame for about <b>5 seconds</b> restarts preparation. During that illegal wait, <b>no joint commands are sent</b>.</li>" +
-          "<li>At <b>READY!</b>, stretch pose locks calibration: average elbow pitch → shoulder <b>min</b> angle; average knee pitch → hip <b>max</b> angle. The other end is a <b>fixed</b> pitch span (not expanded later).</li>" +
-          "<li>Limb command uses <b>sagittal pitch</b> from MediaPipe 3D world landmarks (body frame: up = hip→shoulder, forward = chest). 0° = hanging / extended down; 180° = straight up. This is not the 2D drop to a screen-horizontal line, so camera perspective and body yaw affect it much less.</li>" +
-          "<li>The yellow axis is the torso-down direction (pitch 0°), through approximate <b>navel</b> height.</li>" +
-          "<li>Joint angles are 1€-filtered for smoothness while keeping fast direction changes.</li>" +
-          "</ul>" +
-          "<h4>Finger tracking</h4>" +
-          "<p>The top-left dial switches to <b>Finger Tracking</b>. Both hands’ index and middle fingers drive the legs:</p>" +
-          "<ul>" +
-          "<li><b>Index</b> → front legs; <b>middle</b> → back legs. Your left/right hand maps to the left/right legs.</li>" +
-          "<li>The command uses the finger’s <b>3D bend</b> (MediaPipe world landmarks: knuckle + PIP + DIP). This is not the angle projected on the camera image. Index <b>15°–40°</b> and middle <b>18°–50°</b> each fill the full joint range (b±range). A smaller reading sits at the negative limit; a larger one at the positive limit.</li>" +
-          "<li>Get ready by holding <b>both</b> hands up so the index and middle fingers are visible and point generally upward. They do not have to be straight.</li>" +
-          "<li>Dropping the hands or turning the fingers away from upward during countdown restarts preparation. Losing the hands for about <b>2 seconds</b> restarts preparation, and <b>no joint commands</b> are sent during that wait.</li>" +
-          "</ul>" +
-          "<h4>Body follow</h4>" +
-          "<p>The top-left dial switches to <b>Body Follow</b>. The robot responds to where your body is: its eyes look at you, it <b>leans toward you</b>, and if stepping is enabled it <b>walks toward or away from you</b>. There is no READY countdown.</p>" +
-          "<ul>" +
-          "<li>Your <b>torso position</b> in the frame aims the eyes, not the direction your head is turned. Step left and the eyes follow you. It falls back to your head if your shoulders are not visible.</li>" +
-          "<li><b>Stepping</b> is off until you press <b>🚶 Step</b> in the top bar, and it resets to off on every page reload. Walk toward the camera and the robot takes a few steps toward you; back away and it steps back. <b>Put a barrier at the table edge before enabling it.</b></li>" +
-          "<li>It cannot lean and walk at the same time (the firmware only leans while standing still), so it alternates: leaning while you hold still, stepping when you move.</li>" +
-          "<li>The lean and the gaze are <b>the same signal</b>: the firmware turns eye direction into leg angles, so you cannot have one without the other. <code>EYE_TUNE.gain</code> in the browser console scales both together (lower = subtler eyes and a smaller lean).</li>" +
-          "<li>With two people it looks at the <b>nearest</b> one (largest apparent head). It will not flip between them unless the other is clearly closer for half a second.</li>" +
-          "<li>Walk out of frame and the pupils recentre after about <b>0.4 s</b>, handing the eyes back to the robot's own idle behaviour.</li>" +
-          "<li><b>Keep the robot level.</b> The gaze is added on top of the robot's tilt sensor, so a tilted robot aims off-target. Tilt it and you will see the eyes move on their own.</li>" +
-          "<li><b>Needs current firmware.</b> Pre-demo check: send <code>ve</code> then <code>bytes:[74,114,40,0,126]</code> in the serial box. If the pupils do not move, the firmware is too old for this mode and nothing else here will work.</li>" +
-          "<li><b>Privacy:</b> camera frames are processed in this page only. No image, landmark or face data is stored, logged or sent anywhere.</li>" +
-          "</ul>" +
-          "<h4>4. Multi-player / multi-robot (max 2 people)</h4>" +
-          "<ul>" +
-          "<li><b>1 person</b> ready → that person sync-controls <b>all</b> connected robots.</li>" +
-          "<li><b>2 people, 1 robot</b> → the first-recognized person controls it.</li>" +
-          "<li><b>2 people, 2 robots</b> → screen splits into 2 columns; each person readies and controls independently (left→right ↔ connect order). One illegal pose does not block the other.</li>" +
-          "<li>Illegal / missing pose for about <b>5 seconds</b> restarts that person’s preparation only (and holds that person’s sends meanwhile).</li>" +
-          "</ul>" +
-          "<h4>5. Suggested first run</h4>" +
-          "<ol>" +
-          "<li>Open the camera and stand/sit fully in frame</li>" +
-          "<li>(First time) Connect serial → Query IP or Connect WiFi → then Connect IP</li>" +
-          "<li>Or Quick Connect if the IP is already known / cached</li>" +
-          "<li>Fully extend → wait for 3, 2, 1, READY! (stretch locks calib)</li>" +
-          "<li>Move elbows and knees to control the robot</li>" +
-          "</ol>",
-        reset: "Reset",
-        resetTitle: "Clear stretch calibration and restart ready",
-        resetHud: "Reset calib",
-        rotateCamera: "↺ 90°",
-        rotateCameraTitle: "Rotate camera view 90° counterclockwise",
-        robotIpPlaceholder: "Robot IP",
-        robotIpTitle: "Robot IP — type an IP and Quick Connect; multiple devices supported",
-        connectedIpsLabel: "Connected",
-        connectedIpsNone: "Not connected",
-        connectedIpsEmpty: "None",
-        quickConnect: "Quick Connect",
-        bleConnect: "Bluetooth",
-        bleConnectTitle:
-          "Chrome searches for a nearby Petoi. No system pairing. Quicker than Wi-Fi for live pose control.",
-        bleDisconnectTitle: "Disconnect Bluetooth",
-        bleUnsupported: "This browser has no Web Bluetooth. Please use Chrome.",
-        bleConnectFailed: "Bluetooth connection failed: {error}",
-        bleActiveWifi:
-          "Bluetooth is connected ({name}). Disconnect it to use Wi-Fi.",
-        setupDesc:
-          "After camera access, track left/right elbows and knees on the left. Connect a Petoi robot by Bluetooth (quicker) or Wi-Fi, or by Web Serial at 115200. Switch to finger tracking with the dial at the top left.",
-        openCamera: "Open Camera",
-        updateModel: "Update model",
-        updateModelTitle:
-          "Download the latest pose model from CDN (needs internet). Already using a download? Click again to refresh it.",
-        useDownloadedModel: "Use downloaded",
-        useDownloadedModelTitle:
-          "Switch back to the pose model already downloaded in this browser (no network).",
-        useLocalModel: "Use local",
-        useLocalModelTitle:
-          "Use the bundled local model. Keeps any downloaded copy so you can switch back.",
-        updatingModel: "Updating pose model from CDN…",
-        modelUpdated: "Model updated from CDN. Ready.",
-        modelUpdateFailed: "Model update failed: {msg}",
-        modelSourceLocal: "Model ready (local bundle). You can open the camera.",
-        modelSourceCache: "Model ready (downloaded update). You can open the camera.",
-        loadingModel: "Loading MediaPipe model…",
-        loadingPose: "Loading pose model…",
-        loadingHand: "Loading hand model…",
-        loadingCpu: "GPU unavailable, loading on CPU…",
-        modelReady: "Model ready. You can open the camera.",
-        modelFailed: "Model failed to load.",
-        setupHint:
-          'Requires HTTPS or <code>localhost</code>. Use Chrome for Bluetooth and serial. Example: <code>python3 -m http.server 8765</code>',
-        legendSkeleton: "Skeleton",
-        legendBaseline: "Pitch 0° (torso down)",
-        legendDrop: "Limb pitch",
-        hudCoordsAria: "Joint pitch",
-        hudCoordsTitle: "Sagittal pitch °",
-        hudCoordsTitleFinger: "Finger bend °",
-        waitingDetect: "Waiting for detection…",
-        noBody: "No person detected\nKeep your full body in frame",
-        noHands: "No hands detected\nKeep both hands in frame",
-        statFps: "FPS:",
-        statPose: "Pose:",
-        statElbows: "Elbows:",
-        statKnees: "Knees:",
-        statIndex: "Index:",
-        statMiddle: "Middle:",
-        statMap: "Map:",
-        statControl: "Control:",
-        tracking: "Tracking",
-        idle: "Idle",
-        mapReady: "Ready b±{range}",
-        mapTracking: "Tracking {n}/4",
-        expandMotion: "Waiting for stretch calibration",
-        raiseArmsPrompt: "Fully extend arms and legs,\nraise elbows above shoulders",
-        peacePrompt: "Raise both hands\nIndex and middle pointing up",
-        getReadyN: "Keep your pose steady\n{n}",
-        readyFlash: "Start moving",
-        "readyFlash-finger": "Start moving your fingers!\nIndex → front legs · Middle → back legs",
-        "readyFlash-body": "Start moving your arms and legs!",
-        waitReady: "Waiting for ready",
-        waitAllReady: "Waiting for everyone",
-        poseIllegal: "Invalid pose!\nStand or sit — keep both elbows and knees fully in frame",
-        handsIllegal: "Hands not recognized!\nHave your palms facing the camera.  Open your hands.\nKeep both index and middle fingers in frame",
-        spectatorLabel: "Spectator",
-        notConnected: "Not connected",
-        sendFailed: "Send failed",
-        robotConsoleAria: "Robot console",
-        windowsShow: "Show diagnostic panel",
-        windowsHide: "Hide diagnostic panel",
-        angleChartTitle: "Δa · time ↓",
-        angleChartNoteBase: "│ yellow=base 0",
-        angleChartNoteCenter: "center=−R (elbow stretch)",
-        angleChartNoteCenterFinger: "center=−R (finger straight)",
-        serialUnavailable:
-          "Web Serial unavailable (use Chrome with HTTPS or localhost)",
-        console: "Console",
-        serialMonitor: "Serial Monitor",
-        btnTime: "🕐 Time",
-        btnVerbose: "📋 Verbose",
-        btnVerboseTitle: "Show detailed sent commands and WebSocket responses",
-        btnClear: "🗑️ Clear",
-        btnConnect: "🔌 Connect",
-        btnClose: "❌ Close",
-        btnSend: "Send",
-        serialPlaceholder: "Enter content to send",
-        wifiTitle: "WiFi Connect",
-        wifiDesc:
-          "Know the IP? Connect directly.\nOr use serial to query IP / join WiFi with SSID and password.",
-        labelIp: "IP Address",
-        labelSsid: "SSID (needs serial)",
-        labelPassword: "Password (needs serial)",
-        btnCancel: "Cancel",
-        btnConnectIp: "Connect IP",
-        btnConnectWifi: "Connect WiFi",
-        btnQueryIp: "Query IP",
-        resetDone: "Reset done\nStretch calib → b±{range}° (elbows=min a, knees=max a)",
-        cameraError: "Cannot open camera: {msg}",
-        mediapipeError:
-          "Failed to load MediaPipe: {msg}. Check network or use a local server.",
-      },
-      zh: {
-        appTitle: "摄像头 · 手肘与膝盖追踪",
-        trackModeAria: "追踪模式",
-        modeElbow: "肘膝追踪",
-        modeFinger: "手指追踪",
-        modeEye: "身体跟随",
-        eyeNoFace: "未检测到人",
-        eyeTracking: "正在跟随你",
-        eyeHintNoBody: "未检测到人\n请站到摄像头前，让头部和双肩完整入镜",
-        eyeHintNoShoulders: "未看到双肩\n请正对摄像头，保持双肩完整入镜",
-        eyeHintTooFar: "距离太远\n请靠近一些，让双肩在画面中更大",
-        eyeWalkOff: "🚶 走动：关",
-        eyeWalkOn: "🚶 走动：开",
-        eyeWalkTitle:
-          "身体跟随模式：你靠近时机器人迈步靠近，你后退时它后退。请先在桌边放挡块。",
-        helpBtn: "❓ 帮助",
-        helpTitle: "帮助",
-        btnCloseHelp: "关闭",
-        helpBodyHtml:
-          "<h4>1. 连接机器人</h4>" +
-          "<ol>" +
-          "<li>刷新后会从缓存恢复曾经用过的 IP，并尝试自动重连。</li>" +
-          "<li>使用 <b>Quick Connect</b>，或打开 <b>WiFi Connect</b>：" +
-          "<ul>" +
-          "<li><b>Connect IP</b> — 用已知 IP 建立 WebSocket</li>" +
-          "<li><b>Query IP</b> — 需要串口；查询后填入 IP 并自动连接</li>" +
-          "<li><b>Connect WiFi</b> — 经串口发送 SSID/密码，收到 IP 后自动连接</li>" +
-          "</ul></li>" +
-          "<li><b>蓝牙</b> — Chrome 会搜索附近的 Petoi（Bittle、Nybble、Quaddle、Petoi、Mini），不必先在系统蓝牙里配对。实时关节指令走这条 BLE 串口，比 Wi-Fi 更快。要用 Wi-Fi 时请先断开蓝牙。</li>" +
-          "<li>IP 框下方：<b>未连接</b> / <b>已连接</b> 只表示当前在线设备（列表为空时不会显示已连接）。点芯片上的 × 可断开并忘记该 IP。</li>" +
-          "<li>在线 IP 固定显示在准备提示下方（不跟随身体移动）。</li>" +
-          "</ol>" +
-          "<h4>2. 串口连接的作用</h4>" +
-          "<p>在右侧 <b>Serial Monitor</b> 点 <b>Connect</b>（Web Serial，115200）可通过 USB 连接机器人。串口主要用于初次配置，WiFi 就绪后日常姿态控制不必一直插着：</p>" +
-          "<ul>" +
-          "<li><b>查询机器人 IP</b>（命令 <code>w</code>），便于 <b>Connect IP</b> / Quick Connect</li>" +
-          "<li><b>配置 WiFi</b>：下发 SSID 与密码（<b>Connect WiFi</b>）</li>" +
-          "<li><b>调试</b>：在串口监视器查看回传、手动发送指令</li>" +
-          "</ul>" +
-          "<p>机器人连上 WiFi 并得知 IP 后，姿态控制可以走 <b>WebSocket</b>（<code>ws://IP:81</code>），关节指令为二进制 <code>I</code>（<code>T_INDEXED_SIMULTANEOUS_BIN</code> / <code>b64:</code>）。<b>蓝牙</b>发送与 USB 相同的 <code>I</code> 字节，不经过 WebSocket 往返，实时姿态控制更快。切回 Wi-Fi 前请先断开蓝牙。</p>" +
-          "<h4>3. 控制前的准备</h4>" +
-          "<p>请全身入镜，并按屏幕提示操作：</p>" +
-          "<table><thead><tr><th>看到</th><th>请做</th></tr></thead><tbody>" +
-          "<tr><td><b>Invalid pose!</b></td><td>站立或坐下，使双肘和双膝完整入镜</td></tr>" +
-          "<tr><td><b>舒展…</b></td><td>使双臂和双腿充分舒展，双肘抬过肩</td></tr>" +
-          "<tr><td><b>Get Ready 3→2→1</b></td><td>保持舒展（双肘过肩）</td></tr>" +
-          "<tr><td><b>READY!</b></td><td>开始控制，可放下手臂</td></tr>" +
-          "</tbody></table>" +
-          "<ul>" +
-          "<li>倒计时中放下双臂，准备流程会重来。</li>" +
-          "<li>非法姿态或离开画面约 <b>5 秒</b> 会重新准备；在非法等待期间<strong>不发送</strong>关节指令。</li>" +
-          "<li>出现 <b>READY!</b> 时锁定舒展标定：双肘平均 pitch → 肩关节<strong>最小角</strong>；双膝平均 pitch → 髋关节<strong>最大角</strong>；另一端为<strong>固定</strong> pitch 跨度（之后不再动态扩大）。</li>" +
-          "<li>肢体指令用 MediaPipe <b>三维世界坐标</b>在身体坐标系里解<strong>矢状面 pitch</strong>（上：髋→肩，前：胸向）。0°=下垂/伸直，180°=朝上。不再用关节到屏幕横线的垂距，因此透视和身体左右转对角度的影响小得多。</li>" +
-          "<li>黄色轴为躯干朝下方向（pitch 0°），经过近似<strong>肚脐</strong>高度。</li>" +
-          "<li>关节角经 1€ 滤波平滑，同时尽量保留快速转向拐点。</li>" +
-          "</ul>" +
-          "<h4>手指追踪</h4>" +
-          "<p>左上角拨动按钮可切到<b>手指追踪</b>。双手食指、中指分别驱动腿：</p>" +
-          "<ul>" +
-          "<li><b>食指</b> → 前腿；<b>中指</b> → 后腿。左手/右手对应左/右腿。</li>" +
-          "<li>指令用手指的<b>三维弯曲角</b>（MediaPipe 世界坐标：掌指关节 + PIP + DIP），不是画面上的投影角。食指 <b>15°–40°</b>、中指 <b>18°–50°</b> 各自铺满关节可动范围（b±range）。读数越小越靠近负角度极限，越大越靠近正角度极限。</li>" +
-          "<li>准备时只要<b>双手食指和中指</b>都入镜，且大方向朝上即可，不必伸直，并保持到倒计时结束。</li>" +
-          "<li>倒计时中放下双手或手指不再朝上会重新准备。丢失双手识别约 <b>2 秒</b>后重新准备，等待期间<strong>不发送</strong>关节指令。</li>" +
-          "</ul>" +
-          "<h4>身体跟随</h4>" +
-          "<p>左上角拨动按钮可切到<b>身体跟随</b>。机器人会根据你身体的位置做出反应：眼睛看向你、<b>朝你侧倾</b>，若开启走动则会<b>朝你走近或后退</b>。没有 READY 倒计时。</p>" +
-          "<ul>" +
-          "<li>由<b>躯干位置</b>决定眼球朝向，而不是头的转向。向左走，眼球跟着你。若肩部不可见，则退回使用头部位置。</li>" +
-          "<li><b>走动</b>默认关闭，需按顶栏的 <b>🚶 走动</b> 开启，且每次刷新页面都会复位为关闭。你走近镜头，机器人向你迈几步；你后退，它也后退。<b>开启前请先在桌边放好挡块。</b></li>" +
-          "<li>侧倾与走动无法同时进行（固件只在站立静止时侧倾），因此两者交替：你静止时侧倾，你移动时迈步。</li>" +
-          "<li>侧倾和视线是<b>同一个信号</b>：固件会把眼球朝向换算成腿部角度，两者无法分开。在浏览器控制台用 <code>EYE_TUNE.gain</code> 可同时缩放二者（数值越小，眼动越含蓄，侧倾也越小）。</li>" +
-          "<li>两人同时入镜时看<b>更近</b>的那位（头部看起来更大）。除非另一人明显更近并保持半秒，否则不会来回切换。</li>" +
-          "<li>走出画面约 <b>0.4 秒</b>后眼球回正，交还给机器人自己的待机行为。</li>" +
-          "<li><b>请保持机器人水平。</b>视线是叠加在机器人倾角传感器之上的，机身倾斜会导致瞄偏。倾斜机器人时能看到眼睛自行移动。</li>" +
-          "<li><b>需要较新固件。</b>演示前自检：在串口输入框发送 <code>ve</code>，再发送 <code>bytes:[74,114,40,0,126]</code>。若眼球不动，说明固件过旧，本模式无法工作。</li>" +
-          "<li><b>隐私：</b>摄像头画面仅在本页面内处理，不存储、不记录、不上传任何图像或人脸数据。</li>" +
-          "</ul>" +
-          "<h4>4. 多人 / 多机（最多 2 人）</h4>" +
-          "<ul>" +
-          "<li><b>1 人</b> ready → 同步控制所有已连接机器人。</li>" +
-          "<li><b>2 人 1 机</b> → 先被识别的人控制。</li>" +
-          "<li><b>2 人 2 机</b> → 屏幕左右分列，各自独立准备与控制（左→右 ↔ 连接顺序）；一人姿态非法不影响另一人。</li>" +
-          "<li>非法姿态 / 离开画面约 <b>5 秒</b> 只重置该人的准备流程（其间暂停该人的指令发送）。</li>" +
-          "</ul>" +
-          "<h4>5. 建议首次流程</h4>" +
-          "<ol>" +
-          "<li>打开摄像头，站立或坐下并保证全身入镜</li>" +
-          "<li>（首次）连接串口 → Query IP 或 Connect WiFi → 再 Connect IP</li>" +
-          "<li>若 IP 已知/已缓存，可直接 Quick Connect</li>" +
-          "<li>充分舒展 → 等待 3、2、1、READY!（此时锁定标定）</li>" +
-          "<li>用肘、膝动作控制机器人</li>" +
-          "</ol>",
-        reset: "Reset",
-        resetTitle: "清空舒展标定并重新准备",
-        resetHud: "Reset 标定",
-        rotateCamera: "↺ 90°",
-        rotateCameraTitle: "摄像头视图逆时针旋转 90°",
-        robotIpPlaceholder: "机器人 IP",
-        robotIpTitle: "输入 IP 后 Quick Connect；支持多设备同时连接",
-        connectedIpsLabel: "已连接",
-        connectedIpsNone: "未连接",
-        connectedIpsEmpty: "无",
-        quickConnect: "Quick Connect",
-        bleConnect: "蓝牙",
-        bleConnectTitle: "Chrome 搜索附近的 Petoi，不必先在系统里配对。实时姿态控制比 Wi-Fi 更快。",
-        bleDisconnectTitle: "断开蓝牙",
-        bleUnsupported: "当前浏览器不支持 Web Bluetooth，请使用 Chrome。",
-        bleConnectFailed: "蓝牙连接失败: {error}",
-        bleActiveWifi: "蓝牙已连接（{name}）。要使用 Wi-Fi 请先断开蓝牙。",
-        setupDesc:
-          "允许摄像头后左侧实时追踪左右手肘与膝盖。可用蓝牙（更快）、Wi-Fi，或 Web Serial（115200）连接 Petoi 机器人。左上角拨动按钮可切换到手指追踪。",
-        openCamera: "打开摄像头",
-        updateModel: "更新模型",
-        updateModelTitle: "有外网时从 CDN 下载最新姿态模型。若已在使用下载版，再点一次会重新下载刷新。",
-        useDownloadedModel: "用已下载",
-        useDownloadedModelTitle: "切回本浏览器已下载的姿态模型（不联网）。",
-        useLocalModel: "用本地模型",
-        useLocalModelTitle: "使用自带本地模型；保留已下载副本，方便再切回去。",
-        updatingModel: "正在从 CDN 更新姿态模型…",
-        modelUpdated: "已从 CDN 更新模型，可以使用。",
-        modelUpdateFailed: "模型更新失败：{msg}",
-        modelSourceLocal: "模型已就绪（本地）。可以打开摄像头。",
-        modelSourceCache: "模型已就绪（已下载更新）。可以打开摄像头。",
-        loadingModel: "正在加载 MediaPipe 模型…",
-        loadingPose: "正在加载姿态模型…",
-        loadingHand: "正在加载手部模型…",
-        loadingCpu: "GPU 不可用，改用 CPU 加载模型…",
-        modelReady: "模型已就绪，可以打开摄像头。",
-        modelFailed: "模型加载失败。",
-        setupHint:
-          "需 HTTPS 或 <code>localhost</code>。蓝牙和串口请使用 Chrome。本地服务示例：<code>python3 -m http.server 8765</code>",
-        legendSkeleton: "骨架",
-        legendBaseline: "Pitch 0°（躯干朝下）",
-        legendDrop: "肢体 pitch",
-        hudCoordsAria: "关节 pitch",
-        hudCoordsTitle: "矢状面 pitch °",
-        hudCoordsTitleFinger: "手指弯曲 °",
-        waitingDetect: "等待检测…",
-        noBody: "未检测到人体\n请保证全身入镜",
-        noHands: "未检测到双手\n请将双手保持在画面中",
-        statFps: "FPS：",
-        statPose: "姿态：",
-        statElbows: "肘：",
-        statKnees: "膝：",
-        statIndex: "食指：",
-        statMiddle: "中指：",
-        statMap: "映射：",
-        statControl: "控制：",
-        tracking: "追踪中",
-        idle: "待机",
-        mapReady: "就绪 b±{range}",
-        mapTracking: "追踪 {n}/4",
-        expandMotion: "等待舒展标定",
-        raiseArmsPrompt: "使双臂和双腿充分舒展，\n双肘抬过肩",
-        peacePrompt: "举起双手\n食指与中指朝上",
-        getReadyN: "Keep your pose steady\n{n}",
-        readyFlash: "Start moving",
-        "readyFlash-finger": "Start moving your fingers!\nIndex → front legs · Middle → back legs",
-        "readyFlash-body": "Start moving your arms and legs!",
-        waitReady: "等待就绪",
-        waitAllReady: "等待所有人就绪",
-        poseIllegal: "姿态无效！\n请站立或坐下，使双肘和双膝完整入镜",
-        handsIllegal: "未识别双手！\n请让双手食指和中指完整入镜",
-        spectatorLabel: "观战",
-        notConnected: "未连接",
-        sendFailed: "发送失败",
-        robotConsoleAria: "机器人控制台",
-        windowsShow: "展开诊断面板",
-        windowsHide: "收起诊断面板",
-        angleChartTitle: "Δa · 时间↓",
-        angleChartNoteBase: "│ 黄线=base 0",
-        angleChartNoteCenter: "中线=−R（肘舒展）",
-        angleChartNoteCenterFinger: "中线=−R（手指伸直）",
-        serialUnavailable:
-          "Web Serial 不可用（请用 Chrome，且为 HTTPS 或 localhost）",
-        console: "控制台",
-        serialMonitor: "串口监视器",
-        btnTime: "🕐 时间",
-        btnVerbose: "📋 详细",
-        btnVerboseTitle: "显示发送的指令与 WebSocket 回包等详细信息",
-        btnClear: "🗑️ 清空",
-        btnConnect: "🔌 连接",
-        btnClose: "❌ 关闭",
-        btnSend: "发送",
-        serialPlaceholder: "输入要发送的内容",
-        wifiTitle: "WiFi 连接",
-        wifiDesc:
-          "已知 IP 可直接连接。\n或通过串口查询 IP / 用 SSID 与密码加入 WiFi。",
-        labelIp: "IP 地址",
-        labelSsid: "SSID（需串口）",
-        labelPassword: "密码（需串口）",
-        btnCancel: "取消",
-        btnConnectIp: "Connect IP",
-        btnConnectWifi: "Connect WiFi",
-        btnQueryIp: "Query IP",
-        resetDone: "已 Reset\n舒展标定 → b±{range}°（肘=最小角，膝=最大角）",
-        cameraError: "无法打开摄像头：{msg}",
-        mediapipeError:
-          "加载 MediaPipe 失败：{msg}。请检查网络，或改用本地服务器访问本页。",
-      },
-    };
+    // UI strings live in app/i18n/<lang>.json (see app/i18n.js). English is the fallback for missing keys.
 
     let currentLang = "en";
-    try {
-      const savedLang = localStorage.getItem(LANG_STORAGE_KEY);
-      if (savedLang === "en" || savedLang === "zh") currentLang = savedLang;
-    } catch {
-      /* ignore */
+    {
+      let savedLang = null;
+      try {
+        savedLang = localStorage.getItem(LANG_STORAGE_KEY);
+      } catch {
+        /* ignore */
+      }
+      // Saved choice, else the first supported browser language, else English.
+      currentLang = pickLang(savedLang, navigator.languages || [navigator.language]);
+    }
+    // Load before anything calls t(): English (fallback) and the chosen language, in parallel.
+    {
+      const [enRes, curRes] = await Promise.allSettled([loadLang("en"), loadLang(currentLang)]);
+      if (enRes.status === "rejected") console.error("UI strings (en) failed to load", enRes.reason);
+      if (curRes.status === "rejected") {
+        console.error("UI strings (" + currentLang + ") failed to load; using English", curRes.reason);
+        currentLang = "en";
+      }
     }
 
     function t(key, vars) {
-      const table = I18N[currentLang] || I18N.en;
-      let s = table[key] ?? I18N.en[key] ?? key;
-      if (vars) {
-        for (const [k, v] of Object.entries(vars)) {
-          s = s.replace(new RegExp("\\{" + k + "\\}", "g"), String(v));
-        }
-      }
-      return s;
+      const s = langTable(currentLang)?.[key] ?? langTable("en")?.[key] ?? key;
+      return format(s, vars);
     }
 
     function applyI18n() {
-      document.documentElement.lang = currentLang === "zh" ? "zh-CN" : "en";
+      document.documentElement.lang = HTML_LANG[currentLang] || "en";
       document.title = t(trackModeTitleKey());
       document.querySelectorAll("[data-i18n]").forEach((el) => {
         const key = el.getAttribute("data-i18n");
@@ -2031,6 +1723,8 @@
       });
       const langSelect = document.getElementById("langSelect");
       if (langSelect) langSelect.value = currentLang;
+      renderHelpBody();
+      refreshHeadTailButton();
       // Keep dynamic fields in sync when language changes
       if (typeof loadStatusEl !== "undefined" && loadStatusEl && loadStatusEl.dataset.i18nKey) {
         loadStatusEl.textContent = t(loadStatusEl.dataset.i18nKey);
@@ -2055,14 +1749,17 @@
     ).href;
     const CDN_POSE_MODEL =
       "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+    /** Upper Body uses the heavy model, the original's default (imitation.py --model heavy). Fetched by the browser. */
+    const CDN_POSE_MODEL_HEAVY =
+      "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task";
+    let poseModelHeavy = false;
     const MP_MODEL_CACHE = "camWalkingGame.mediapipe.model.v1";
     const USE_CACHED_MODEL_KEY = "camWalkingGame.useCachedPoseModel";
     let poseModelObjectUrl = null;
     let poseModelSource = "local"; // "local" | "cache"
     const BAUD = 115200;
     /** Robot joints 2..5 map to LE, RE, RK, LK (a[0..3]). */
-    const B_BASE = [5, 5, 25, 25];
-    const ROBOT_JOINT_IDS = [2, 3, 4, 5];
+    const B_BASE = ROBOT_PROFILES.quaddle.neutral;
     /** Usable angle range around baseline: [b - RANGE, b + RANGE]. */
     const ANGLE_RANGE = 25;
     /** Minimum pitch span (degrees) before mapping is considered valid. */
@@ -2075,8 +1772,9 @@
      */
     const STRETCH_PITCH_SPAN = 70;
     /**
-     * Observed 3D finger-bend degrees that fill the robot's full ±ANGLE_RANGE.
+     * Finger Tracking: observed 3D finger-bend degrees that fill the robot's full ±ANGLE_RANGE.
      * Low end → b−RANGE (negative limit); high end → b+RANGE.
+     * Finger Step's per-leg lift ranges [LF, RF, RB, LB] live in robot-profiles.js.
      */
     const FINGER_INDEX_BEND = { min: 15, max: 40 };
     const FINGER_MIDDLE_BEND = { min: 18, max: 50 };
@@ -2095,6 +1793,62 @@
     const JOINT_ACK_OBSERVE_MS = 1500;
     /** Skip send when every joint |Δa| vs last sent is below this (degrees). */
     const ANGLE_SEND_MIN_DELTA = 3;
+    const ROBOT_PROFILE_STORAGE_KEY = "camWalkingGame.robotProfile";
+    let robotProfileId = (() => {
+      let saved = null;
+      try {
+        saved = localStorage.getItem(ROBOT_PROFILE_STORAGE_KEY);
+      } catch {
+        /* ignore */
+      }
+      return saved && ROBOT_PROFILES[saved] ? saved : "quaddle";
+    })();
+    /** False until a robot is picked in the menu or detected (first visit): no setup commands go to a guessed robot. */
+    let robotProfileKnown = (() => {
+      try {
+        return !!ROBOT_PROFILES[localStorage.getItem(ROBOT_PROFILE_STORAGE_KEY)];
+      } catch {
+        return false;
+      }
+    })();
+    function activeProfile() {
+      return ROBOT_PROFILES[robotProfileId];
+    }
+    /** source: "menu" | "detected" */
+    function setRobotProfile(id, { source = "menu" } = {}) {
+      if (!ROBOT_PROFILES[id]) return;
+      const changed = id !== robotProfileId;
+      const wasKnown = robotProfileKnown;
+      robotProfileKnown = true;
+      robotProfileId = id;
+      try {
+        localStorage.setItem(ROBOT_PROFILE_STORAGE_KEY, id);
+      } catch {
+        /* ignore */
+      }
+      const sel = document.getElementById("robotProfileSelect");
+      if (sel) sel.value = id;
+      if (changed) {
+        unseatRobots({ send: source === "menu" });
+        playerStates.clear();
+        fingerHeadPts = null; // the last robot's head detection must not pair this one
+        clearAllCmdQueues();
+        lastControlSnapshot = null;
+      }
+      setTrackMode(fallbackMode(activeProfile(), trackMode)); // also refreshes the dial
+      addConsoleMessage(
+        "Robot: " + activeProfile().label + (source === "detected" ? " (detected)" : ""),
+        "good"
+      );
+      if ((changed || !wasKnown) && source === "menu") {
+        // Already connected: the new robot's init commands (Quaddle: z1, gb) would otherwise wait for a reconnect.
+        // Same robots the joint commands go to: with USB and Wi-Fi both open, USB is only a monitor.
+        for (const r of connectedRobotsOrdered()) {
+          if (r.via === "ws") sendConnectInitCmds({ ip: r.ip });
+          else sendConnectInitCmds({ serial: true, detect: false });
+        }
+      }
+    }
     /** Auto-reconnect after unexpected WebSocket close (exponential backoff). */
     const WS_RECONNECT_BASE_MS = 1000;
     const WS_RECONNECT_MAX_MS = 15000;
@@ -2141,6 +1895,10 @@
 
     const POSE = {
       NOSE: 0,
+      LEFT_EYE: 2,
+      RIGHT_EYE: 5,
+      LEFT_EAR: 7,
+      RIGHT_EAR: 8,
       LEFT_SHOULDER: 11,
       RIGHT_SHOULDER: 12,
       LEFT_ELBOW: 13,
@@ -2262,17 +2020,48 @@
     const PERSON_CONFIRM_MS = 450;
     const SERIAL_ROBOT_ID = "serial";
     const BLE_ROBOT_ID = "ble";
-    /** Nordic UART, same link as PetoiWebCoding BLE. */
-    const BLE_UART_SERVICE = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
-    const BLE_UART_RX = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
-    const BLE_UART_TX = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
     const BLE_WRITE_CHUNK = 20;
+    /** Longest wait for a split I frame's echo before sending the next frame anyway. */
+    // Wait this long for a frame's echo before the next BLE write (the firmware wipes a write
+    // that arrives mid-move). A 180° move takes ~720 ms at speed 2 (motion.h:183); skills longer.
+    const BLE_ECHO_MS_I = 1000;
+    const BLE_ECHO_MS_OTHER = 3000;
+    // OpenCatEsp32 holds 1.5 s after a BLE connect, then sends "Petoi <MODEL>" (bleUart.h:161).
+    // A command sent during the hold runs as rest and turns the servos off.
+    const BLE_BANNER_WAIT_MS = 2500;
 
     let poseLandmarker = null;
     let handLandmarker = null;
     let stream = null;
     let rafId = 0;
     let lastVideoTime = -1;
+    /** Finger mode head follow: latest head seen by the pose model ({nose, lEar, rEar, t}, client px), or null. */
+    let fingerHeadPts = null;
+    const FINGER_HEAD_STALE_MS = 500;
+    /** Finger Tracking head smoothing (Kai): fast turns. Lower mincutoff = steadier, higher beta = faster. */
+    const HEAD_FILTER = { mincutoff: 1.5, beta: 0.5 };
+    /** Finger Step head smoothing (guorui): steady at rest, plus an output deadband. */
+    const HEAD_FILTER_STEP = { mincutoff: 0.5, beta: 0.03 };
+    /** Tail smoothing stays responsive (ol thumb spreads quickly). */
+    const TAIL_FILTER = { mincutoff: 1.5, beta: 0.5 };
+    /** Finger Step: only move the head joint once the filtered angle has moved by this many degrees. */
+    const HEAD_OUTPUT_DEADBAND_STEP = 5;
+    /** 🪞 Mirror: on = head and tail move like the player's reflection (default); off = same way as the player. */
+    const MIRROR_STORAGE_KEY = "pose2paw.mirrorHeadTail";
+    let mirrorHeadTailOn = true;
+    try {
+      mirrorHeadTailOn = localStorage.getItem(MIRROR_STORAGE_KEY) !== "0";
+    } catch {
+      /* ignore */
+    }
+    /** 🙂 Head & tail (Bittle: 🙂 Head): on = head and tail follow the player (default); off = they stay centred. */
+    const HEAD_TAIL_STORAGE_KEY = "pose2paw.headTailFollow";
+    let headTailFollowOn = true;
+    try {
+      headTailFollowOn = localStorage.getItem(HEAD_TAIL_STORAGE_KEY) !== "0";
+    } catch {
+      /* ignore */
+    }
     let fpsFrames = 0;
     let fpsLastMs = performance.now();
     let showConsoleTime = true;
@@ -2282,7 +2071,8 @@
     let lastControlSnapshot = null;
     /** Display rotation in degrees CCW: 0, 90, 180, 270. */
     let cameraRotation = 0;
-    /** "elbow" = body elbows/knees; "finger" = both hands' index & middle. */
+    /** "elbow" = body elbows/knees; "upper" = OpenCat-Imitation upper body;
+     *  "finger" = both hands' index & middle; "eye" = Body Follow. */
     /** Page opens in the finger demo; the dial can still switch for this visit. */
     let trackMode = "finger";
     /** Single controller while finger tracking (both hands of one person). */
@@ -2352,12 +2142,14 @@
         clearTimeout(q.sendTimer);
         q.sendTimer = null;
       }
+      q.inFlight = null;
       q.busy = false;
     }
 
     function clearAllCmdQueues() {
       for (const q of cmdQueues.values()) {
         q.busy = false;
+        q.inFlight = null;
         q.held = true;
         q.latestAngles = null;
         q.lastSentAngles = null;
@@ -2376,6 +2168,7 @@
           readyGate: createReadyGateState(),
           trackers: null, // filled once PctRangeTracker / JOINT_NAMES exist
           angleFilters: null,
+          fingerLiftStates: Array.from({ length: 4 }, () => ({ state: 0, count: 0 })),
           calibLocked: false,
         });
       }
@@ -2385,6 +2178,9 @@
       }
       if (!st.angleFilters && typeof createAngleFilters === "function") {
         st.angleFilters = createAngleFilters();
+      }
+      if (!st.fingerLiftStates) {
+        st.fingerLiftStates = Array.from({ length: 4 }, () => ({ state: 0, count: 0 }));
       }
       return st;
     }
@@ -2431,6 +2227,35 @@
       }
       return robots;
     }
+
+    /** Upper Body: head (nose + both eyes), shoulders and hips in frame and upright. Knees not needed. */
+    function isLegalUpperBody(pts) {
+      if (!pts) return false;
+      const need = [POSE.NOSE, POSE.LEFT_EYE, POSE.RIGHT_EYE,
+        POSE.LEFT_SHOULDER, POSE.RIGHT_SHOULDER, POSE.LEFT_HIP, POSE.RIGHT_HIP];
+      const vis = activeProfile().imitation?.visMin ?? VIS_MIN; // 0.5, imitation.py --threshold
+      if (need.some((i) => !pts[i] || pts[i].vis < vis)) return false;
+      const ls = pts[POSE.LEFT_SHOULDER], rs = pts[POSE.RIGHT_SHOULDER];
+      const lh = pts[POSE.LEFT_HIP], rh = pts[POSE.RIGHT_HIP];
+      const shoulderW = Math.hypot(ls.x - rs.x, ls.y - rs.y);
+      if (shoulderW < 12) return false;
+      const torsoDx = (ls.x + rs.x) / 2 - (lh.x + rh.x) / 2;
+      const torsoDy = (lh.y + rh.y) / 2 - (ls.y + rs.y) / 2; // >0 when hips below shoulders
+      if (torsoDy < shoulderW * 0.22) return false; // not upright enough (as isLegalSitOrStand)
+      return Math.abs(Math.atan2(torsoDx, torsoDy)) <= (55 * Math.PI) / 180;
+    }
+
+    /** Upper Body while controlling: both shoulders still in view (the person is still there). */
+    function isUpperBodyTracked(pts) {
+      const ls = pts && pts[POSE.LEFT_SHOULDER], rs = pts && pts[POSE.RIGHT_SHOULDER];
+      return !!(ls && rs && ls.vis >= VIS_MIN && rs.vis >= VIS_MIN);
+    }
+
+    /** Landmarks Upper Body uses (OpenCat-Imitation); drawn instead of the full skeleton. */
+    const UPPER_BODY_POINTS = [
+      POSE.NOSE, POSE.LEFT_SHOULDER, POSE.RIGHT_SHOULDER, POSE.LEFT_ELBOW, POSE.RIGHT_ELBOW,
+      POSE.LEFT_WRIST, POSE.RIGHT_WRIST, POSE.LEFT_HIP, POSE.RIGHT_HIP,
+    ];
 
     /** True for upright sit/stand; false for lying, upside-down, or incomplete torso. */
     function isLegalSitOrStand(pts) {
@@ -3488,6 +3313,13 @@
     function updateBleButton() {
       if (!bleConnectBtn) return;
       const bleOk = typeof transport !== "undefined" && transport && transport.isBle();
+      const usbBtn = document.getElementById("usbConnectBtn");
+      if (usbBtn) {
+        const usbOk = typeof transport !== "undefined" && transport && transport.isConnected() && !bleOk;
+        if (usbOk) usbBtn.dataset.connected = "true";
+        else delete usbBtn.dataset.connected;
+        usbBtn.title = t(usbOk ? "usbDisconnectTitle" : "usbConnectTitle");
+      }
       if (bleOk) {
         bleConnectBtn.dataset.connected = "true";
         bleConnectBtn.textContent = transport.bleName() || t("bleConnect");
@@ -3640,23 +3472,6 @@
       addConsoleMessage("WiFi connected: " + target + " (devices: " + petoiPool.list().length + ")", "good");
     }
 
-    /**
-     * Petoi command encoder (from WebCoding).
-     * - lowercase (e.g. 'i'): ASCII text  "i2 25 3 25..."
-     * - UPPERCASE (e.g. 'I' = T_INDEXED_SIMULTANEOUS_BIN): binary
-     *   bytes [token..., param0&0xff, ..., 126('~')] as "bytes:[...]"
-     */
-    function encodeCommand(token, params) {
-      if (token.charCodeAt(0) >= 65 && token.charCodeAt(0) <= 90) {
-        const byteArray = [];
-        for (let i = 0; i < token.length; i++) byteArray.push(token.charCodeAt(i));
-        for (let i = 0; i < params.length; i++) byteArray.push(params[i] & 0xff);
-        byteArray.push(126); // '~' terminator for binary tokens
-        return "bytes:" + JSON.stringify(byteArray);
-      }
-      return params.length > 0 ? `${token}${params.join(" ")}` : token;
-    }
-
     /** "bytes:[...]" → Uint8Array for serial / base64 packing. */
     function bytesCommandToUint8Array(command) {
       if (typeof command !== "string" || !command.startsWith("bytes:")) return null;
@@ -3767,12 +3582,13 @@
      * freeEnd "max": knees — stretch → minV (a_max), maxV = stretch + span (a_min).
      * freeEnd "flex": fingers — fixed bend band (index 15–40, middle 18–50)
      *   fills b±RANGE. Smaller bend → negative limit.
+     * freeEnd "lift": fingers — direction angle (degrees from up) for the lift/ground state machine.
      */
     class PctRangeTracker {
       constructor(name, freeEnd) {
         this.name = name;
         this.freeEnd =
-          freeEnd === "max" ? "max" : freeEnd === "flex" ? "flex" : "min";
+          freeEnd === "max" ? "max" : freeEnd === "flex" ? "flex" : freeEnd === "lift" ? "lift" : "min";
         this.pctFilter = new OneEuroFilter(
           PCT_FILTER_MINCUTOFF,
           PCT_FILTER_BETA,
@@ -3804,7 +3620,7 @@
        */
       lockStretch(pct) {
         if (pct == null || Number.isNaN(pct)) return;
-        if (this.freeEnd === "flex") {
+        if (this.freeEnd === "flex" || this.freeEnd === "lift") {
           this.minV = pct;
           this.maxV = pct + STRETCH_PITCH_SPAN;
         } else if (this.freeEnd === "min") {
@@ -3849,12 +3665,14 @@
       /**
        * Elbows/knees: min→b+R, max→b-R.
        * Fingers (flex): min (straight)→b−R, max (bent)→b+R.
+       * Fingers (lift) use stepFingerDirectionLift instead of this continuous map.
        */
       mapToAngle(pct, b) {
         if (!this.ready || pct == null || Number.isNaN(pct)) return null;
         const span = this.maxV - this.minV;
         let t = (pct - this.minV) / span;
         t = Math.max(0, Math.min(1, t)); // clamp past stretch / past free end
+        if (this.freeEnd === "lift") return null;
         const angle =
           this.freeEnd === "flex"
             ? b - ANGLE_RANGE + t * (2 * ANGLE_RANGE)
@@ -3870,9 +3688,11 @@
     function createJointTrackers(suffix) {
       const tag = suffix != null ? String(suffix) : "";
       const ends =
-        trackMode === "finger"
-          ? ["flex", "flex", "flex", "flex"]
-          : JOINT_FREE_ENDS;
+        trackMode === "fingerStep"
+          ? ["lift", "lift", "lift", "lift"]
+          : trackMode === "finger"
+            ? ["flex", "flex", "flex", "flex"]
+            : JOINT_FREE_ENDS;
       return JOINT_NAMES.map(
         (n, i) => new PctRangeTracker(tag ? n + "#" + tag : n, ends[i])
       );
@@ -3913,6 +3733,20 @@
         );
         return true;
       }
+      if (st.trackers[0].freeEnd === "lift") {
+        st.trackers.forEach((tr, i) => {
+          const r = FINGER_BEND_RANGES[i];
+          tr.lockBand(r.min, r.max);
+        });
+        st.calibLocked = true;
+        addConsoleMessage(
+          `Finger map P#${st.trackId}: ` +
+            FINGER_BEND_RANGES.map((r) => `${r.min}..${r.max}°`).join(" / ") +
+            " → lift/ground states (bend down lifts, straight lands) [LF/RF/RB/LB]",
+          "good"
+        );
+        return true;
+      }
       const elbowAvg =
         elbowVals.reduce((s, v) => s + v, 0) / elbowVals.length;
       const kneeAvg = kneeVals.reduce((s, v) => s + v, 0) / kneeVals.length;
@@ -3931,7 +3765,16 @@
     function resetPlayerCalibration(st) {
       if (!st) return;
       st.calibLocked = false;
+      st.headTiltBase = null; // finger head follow: re-level at the next READY
+      st.headRollBase = null;
+      st.tailBase = null; // finger tail: re-centre at the next READY
+      st.tailLast = null;
+      if (st.tailFilter) st.tailFilter.reset();
+      st.headLast = null;
+      st.headOut = null;
+      if (st.headFilters) st.headFilters.forEach((f) => f.reset());
       if (st.trackers) st.trackers.forEach((tr) => tr.reset());
+      if (st.fingerLiftStates) st.fingerLiftStates.forEach((ls) => { ls.state = 0; ls.count = 0; });
       if (st.angleFilters) st.angleFilters.forEach((f) => f.reset());
       else if (typeof createAngleFilters === "function") {
         st.angleFilters = createAngleFilters();
@@ -3967,9 +3810,12 @@
       resetReadyGate("manual reset");
       statCalibEl.textContent = t("tracking");
       statControlEl.textContent = t("idle");
-      coordTextEl.textContent = t("resetDone", { range: ANGLE_RANGE });
+      const fingerReset = isFingerMode(trackMode);
+      coordTextEl.textContent = fingerReset ? t("resetDoneFinger") : t("resetDone", { range: ANGLE_RANGE });
       addConsoleMessage(
-        `Reset: cleared stretch calib; remap to b±${ANGLE_RANGE}° (elbows→a_min, knees→a_max)`,
+        fingerReset
+          ? "Reset: finger calibration cleared"
+          : `Reset: cleared stretch calib; remap to b±${ANGLE_RANGE}° (elbows→a_min, knees→a_max)`,
         "warn"
       );
     }
@@ -4322,11 +4168,10 @@
       const bleActive = transport.isBle();
 
       if (bleActive) {
-        const from = transport.serialBuffer.length;
+        // Over BLE, send() resolves after the robot echoes the last frame (createEchoPacedWriter).
         waits.push(
           transport
             .send(command, { addNewline: !isBinary, logConsole: false, logSerial: false })
-            .then(() => transport.waitForToken(token, timeoutMs, from))
             .then(() => {
               vias.push("ble");
             })
@@ -4374,15 +4219,82 @@
       return vias.join("+") || "ok";
     }
 
+    const MODEL_QUERY_TIMEOUT_MS = 1000;
+    /** True while a USB/BLE connect is detecting the robot and sending its init commands: joint sends wait. */
+    let serialInitPending = false;
+    /** Bumped on each USB/BLE connect, so a slower earlier connect's init stops. */
+    let serialInitGen = 0;
+    /** USB/BLE only: send `?`, read MODEL from the serial buffer. null if no known reply. */
+    async function detectRobotProfile(gen) {
+      if (!transport.isConnected()) return null;
+      const from = transport.serialPos();
+      // Ask up to 3 times: the board may still be booting when the port opens. A late reply still counts.
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          await transport.send("?", { addNewline: true, logConsole: false, logSerial: false });
+        } catch {
+          /* an echo timeout must not lose a model reply that does arrive: keep reading */
+        }
+        const start = Date.now();
+        while (Date.now() - start < MODEL_QUERY_TIMEOUT_MS) {
+          if (gen !== serialInitGen || !transport.isConnected()) return null;
+          const id = profileIdFromReply(transport.serialSince(from));
+          if (id) return id;
+          await new Promise((r) => setTimeout(r, 20));
+        }
+      }
+      return null;
+    }
+
     /**
-     * First connect and every reconnect: `z1` then `gb` (IMU balance off).
+     * First connect and every reconnect: send the active profile's init
+     * commands (Quaddle: `z1` then `gb`, IMU balance off). USB/BLE detect the
+     * robot with `?` first.
      */
-    function sendConnectInitCmds({ ip = null, serial = false } = {}) {
+    let bleBannerGen = 0;
+    /**
+     * After a BLE connect, send nothing until the firmware's "Petoi <MODEL>" banner (it ends the
+     * 1.5 s connect hold), then set up the robot. The banner names the model, so `?` is skipped
+     * when it matches a profile. No banner (classic Nybble's JDY-23, older firmware): ask with `?`.
+     */
+    async function initBleAfterBanner(from) {
+      const gen = ++bleBannerGen;
+      serialInitPending = true; // hold joint commands during the hold
+      const start = Date.now();
+      let seen = false;
+      while (Date.now() - start < BLE_BANNER_WAIT_MS) {
+        if (gen !== bleBannerGen || !transport.isBle()) {
+          if (gen === bleBannerGen) serialInitPending = false;
+          return;
+        }
+        if (transport.serialSince(from).includes("Petoi ")) {
+          seen = true;
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 20));
+      }
+      await new Promise((r) => setTimeout(r, seen ? 150 : 0)); // rest of the banner, then the firmware's "p"
+      if (gen !== bleBannerGen || !transport.isBle()) {
+        if (gen === bleBannerGen) serialInitPending = false;
+        return;
+      }
+      const id = seen ? profileFromBanner(transport.serialSince(from)) : null;
+      if (id) {
+        addConsoleMessage("Bluetooth: robot says " + ROBOT_PROFILES[id].models[0], "good");
+        setRobotProfile(id, { source: "detected" });
+      } else if (!seen) {
+        addConsoleMessage("Bluetooth: no connect banner; asking the robot with ?", "warn");
+      }
+      sendConnectInitCmds({ serial: true, detect: !id });
+    }
+
+    function sendConnectInitCmds({ ip = null, serial = false, detect = serial } = {}) {
+      // A (re)connected robot is standing until Upper Body sits it up again.
+      if (serial) {
+        seatedRobots.delete(SERIAL_ROBOT_ID);
+        seatedRobots.delete(BLE_ROBOT_ID);
+      } else if (ip) seatedRobots.delete(ip);
       const timeoutMs = Math.max(CMD_ACK_TIMEOUT_MS, 800);
-      const cmds = [
-        { command: encodeCommand("z", ["1"]), token: "z", label: "z1" },
-        { command: encodeCommand("g", ["b"]), token: "g", label: "gb" },
-      ];
       const sendOne = (item) => {
         if (serial) {
           if (!transport.isConnected()) return Promise.reject(new Error("Serial not connected"));
@@ -4392,7 +4304,7 @@
               logConsole: false,
               logSerial: false,
             })
-            .then(() => "serial");
+            .then(() => (transport.isBle() ? "ble" : "serial"));
         }
         return sendRobotCommand(item.command, {
           token: item.token,
@@ -4401,14 +4313,43 @@
         });
       };
       (async () => {
-        for (const item of cmds) {
-          try {
-            const via = await sendOne(item);
-            addConsoleMessage("Sent " + item.label + " → " + via, "good");
-          } catch (e) {
-            addConsoleMessage(item.label + " failed: " + (e.message || e), "warn");
+        const gen = serial ? ++serialInitGen : 0;
+        if (serial) serialInitPending = true;
+        try {
+          if (detect) {
+            let id = null;
+            try {
+              id = await detectRobotProfile(gen);
+            } catch (e) {
+              addConsoleMessage("Robot query failed: " + (e.message || e), "warn");
+            }
+            if (gen !== serialInitGen) return; // a newer connect took over
+            if (id) setRobotProfile(id, { source: "detected" });
+            else if (robotProfileKnown) addConsoleMessage("Robot not detected; using " + activeProfile().label + " (Robot menu)", "warn");
           }
+          if (!robotProfileKnown) {
+            // First visit and no model reply: Quaddle's z1/gb are toggles on other firmware, so send nothing yet.
+            addConsoleMessage("Robot not detected: pick your robot in the Robot menu (setup commands are sent then)", "warn");
+            return;
+          }
+          const cmds = activeProfile().initCmds.map((c) => ({
+            command: c.text || encodeCommand(c.token, c.params),
+            token: c.token,
+            label: c.label,
+          }));
+          for (const item of cmds) {
+            if (serial && gen !== serialInitGen) return; // a newer connect took over
+            try {
+              const via = await sendOne(item);
+              addConsoleMessage("Sent " + item.label + " → " + via, "good");
+            } catch (e) {
+              addConsoleMessage(item.label + " failed: " + (e.message || e), "warn");
+            }
+          }
+        } finally {
+          if (serial && gen === serialInitGen) serialInitPending = false;
         }
+        if (!serial || gen === serialInitGen) seatConnectedRobotsIfUpper();
       })();
     }
 
@@ -4425,7 +4366,7 @@
     function estimateJointMoveMs(fromAngles, toAngles) {
       let maxDiff = 0;
       for (let i = 0; i < toAngles.length; i++) {
-        const prev = fromAngles ? fromAngles[i] : B_BASE[i];
+        const prev = (fromAngles ? fromAngles[i] : activeProfile().neutral[i]) ?? 0; // extra pairs (tail) have no neutral
         maxDiff = Math.max(maxDiff, Math.abs(toAngles[i] - prev));
       }
       const steps = Math.round(maxDiff / JOINT_TRANSFORM_SPEED);
@@ -4440,7 +4381,7 @@
     function flushCommandQueue(queueKey, robotIds) {
       const q = getCmdQueue(queueKey);
       if (robotIds !== undefined) q.robotIds = robotIds;
-      if (q.busy || q.held || !q.latestAngles) return;
+      if (q.busy || q.held || !q.latestAngles || serialInitPending) return;
       if (!connectedRobotsOrdered().length) {
         statControlEl.textContent =
           t("notConnected") + " a=[" + q.latestAngles.join(",") + "]";
@@ -4449,7 +4390,7 @@
 
       const angles = q.latestAngles.slice();
       q.latestAngles = null;
-      if (anglesWithinSendDeadband(angles, q.lastSentAngles)) {
+      if (!q.skipDeadband && anglesWithinSendDeadband(angles, q.lastSentAngles)) {
         statControlEl.textContent = "a=[" + angles.join(",") + "]";
         return;
       }
@@ -4458,18 +4399,34 @@
       q.lastSentAngles = angles;
       q.busy = true;
 
-      const params = [];
-      for (let i = 0; i < 4; i++) {
-        params.push(ROBOT_JOINT_IDS[i], angles[i]);
-      }
-      const command = encodeCommand("I", params);
+      // angles = profile joints, then any extra joints (q.extraIds, e.g. the Finger mode tail).
+      const n = activeProfile().jointIds.length;
+      const extra = (q.extraIds || []).map((id, i) => [id, angles[n + i]]);
+      const command = encodeCommand("I", jointPairs(activeProfile(), angles.slice(0, n), extra));
       scheduleSurprisePhoto();
       const ids = q.robotIds == null ? null : q.robotIds;
+      // Release the queue once the move time has passed AND the send has settled, so the next
+      // send carries the newest angles instead of piling up behind a move still in progress.
+      const slot = {};
+      q.inFlight = slot;
+      let timerDone = false;
+      let sendDone = false;
+      const release = () => {
+        if (q.inFlight !== slot || !timerDone || !sendDone) return;
+        q.inFlight = null;
+        q.busy = false;
+        if (q.held || !q.latestAngles) return;
+        flushCommandQueue(queueKey, q.robotIds);
+      };
       sendRobotCommand(command, {
         token: "I",
         timeoutMs: JOINT_ACK_OBSERVE_MS,
         robotIds: ids,
       })
+        .finally(() => {
+          sendDone = true;
+          release();
+        })
         .then((via) => {
           if (!q.held && q.lastSentAngles === angles) {
             statControlEl.textContent = `a=[${angles.join(",")}] → ${via}`;
@@ -4485,10 +4442,32 @@
 
       q.sendTimer = setTimeout(() => {
         q.sendTimer = null;
-        q.busy = false;
-        if (q.held || !q.latestAngles) return;
-        flushCommandQueue(queueKey, q.robotIds);
+        timerDone = true;
+        release();
       }, waitMs);
+    }
+
+    /** Push the latest target (activeProfile().jointIds order) and send when idle. */
+    function queueJointValues(values, { queueKey, robotIds, updateHud, skipDeadband = false, extraPairs = [] }) {
+      if (!connectedRobotsOrdered().length) {
+        if (updateHud) {
+          statControlEl.textContent = t("notConnected") + " a=[" + values.join(",") + "]";
+        }
+        return { a: values, sent: false };
+      }
+      const q = getCmdQueue(queueKey);
+      q.latestAngles = values.concat(extraPairs.map(([, v]) => v));
+      q.extraIds = extraPairs.map(([id]) => id);
+      q.robotIds = robotIds;
+      q.skipDeadband = skipDeadband;
+      if (q.busy || serialInitPending) {
+        // A move is in flight, or the robot is still being set up on connect.
+        // Keep only this latest target for the next send.
+        if (updateHud) statControlEl.textContent = "a=[" + values.join(",") + "] (latest)";
+        return { a: values, sent: false, queued: true };
+      }
+      flushCommandQueue(queueKey, robotIds);
+      return { a: values, sent: true };
     }
 
     /**
@@ -4505,7 +4484,10 @@
       const queueKey = (opts && opts.queueKey) || "__sync__";
       const robotIds = opts && "robotIds" in opts ? opts.robotIds : null;
       const updateHud = !opts || opts.updateHud !== false;
+      const liftMode = !!(trackers[0] && trackers[0].freeEnd === "lift");
+      const liftStates = opts && opts.liftStates;
       const a = [null, null, null, null];
+      const lifts = [0, 0, 0, 0];
       const ranges = [];
       let readyCount = 0;
 
@@ -4519,13 +4501,28 @@
         });
         if (tr.ready) {
           readyCount++;
-          let ang = tr.mapToAngle(smoothed, B_BASE[i]);
-          if (ang != null && angleFilters && angleFilters[i]) {
-            ang = angleFilters[i].filter(ang, now);
+          if (liftMode) {
+            // Two-state leg control: straight → lifted, bent → ground, hysteresis + 3 frames.
+            const ls = liftStates && liftStates[i];
+            let state = ls ? ls.state : 0;
+            if (allowSend && ls && smoothed != null) {
+              const next = stepFingerLift(state, ls.count, smoothed, FINGER_BEND_RANGES[i]);
+              ls.state = next.state;
+              ls.count = next.count;
+              state = next.state;
+            }
+            lifts[i] = state;
+            a[i] = state ? B_BASE[i] + ANGLE_RANGE : B_BASE[i] - ANGLE_RANGE;
+          } else {
+            let ang = tr.mapToAngle(smoothed, B_BASE[i]);
+            if (ang != null && angleFilters && angleFilters[i]) {
+              ang = angleFilters[i].filter(ang, now);
+            }
+            a[i] = clampToJointRange(ang != null ? ang : B_BASE[i], B_BASE[i]);
           }
-          a[i] = clampToJointRange(ang != null ? ang : B_BASE[i], B_BASE[i]);
         } else {
-          a[i] = B_BASE[i];
+          lifts[i] = 0;
+          a[i] = liftMode ? B_BASE[i] - ANGLE_RANGE : B_BASE[i];
           if (angleFilters && angleFilters[i]) angleFilters[i].reset();
         }
       }
@@ -4533,7 +4530,9 @@
       if (updateHud) {
         statCalibEl.textContent =
           readyCount === 4
-            ? t("mapReady", { range: ANGLE_RANGE })
+            ? liftMode
+              ? t("mapReadyLift")
+              : t("mapReady", { range: ANGLE_RANGE })
             : t("mapTracking", { n: readyCount });
       }
 
@@ -4551,6 +4550,7 @@
             : "warmup",
         pcts,
         a: angles,
+        lifts: liftMode ? lifts.slice() : null,
         ranges,
         cmdBusy: q.busy,
         readyPhase: (opts && opts.readyPhase) || "",
@@ -4574,27 +4574,198 @@
         return null;
       }
 
-      if (!connectedRobotsOrdered().length) {
-        if (updateHud) {
-          statControlEl.textContent =
-            t("notConnected") + " a=[" + angles.join(",") + "]";
-        }
-        return { a: angles, sent: false };
+      let values = liftMode
+        ? fingerLiftValues(activeProfile(), lifts)
+        : gaitValues(activeProfile(), angles.map((v, i) => v - B_BASE[i]));
+      const head = opts && opts.head;
+      if (head) {
+        // Finger mode head follow: pan/tilt joints come from the profile (Bittle: pan only).
+        values = applyFingerHead(activeProfile(), values, head);
       }
-
-      q.latestAngles = angles.slice();
-      q.robotIds = robotIds;
-      if (q.busy) {
-        if (updateHud) {
-          // One move is in flight. Keep only this latest target for the next send.
-          statControlEl.textContent =
-            "a=[" + angles.join(",") + "] (latest)";
-        }
-        return { a: angles, sent: false, queued: true };
-      }
-      flushCommandQueue(queueKey, robotIds);
-      return { a: angles, sent: true };
+      lastControlSnapshot.a = values; // debug HUD prints these per profile joint
+      const extraPairs = opts && opts.tail != null ? [[activeProfile().fingerTail.joint, Math.round(opts.tail)]] : [];
+      return queueJointValues(values, { queueKey, robotIds, updateHud, extraPairs });
     }
+
+    const IMITATION_KEYS = ["neckH", "neckV", "shoulderL", "shoulderR", "elbowL", "elbowR", "spine"];
+
+    /** OpenCat-Imitation (control.py). Each angle keeps its last value while its landmarks are hidden. */
+    function updateImitationPoseControl(rawPts, st, ctl) {
+      const profile = activeProfile();
+      const c = profile.imitation;
+      const pts = flipLikeOriginal(rawPts); // imitation.py flips the frame before detection
+      const p = (idx) => {
+        const q = pts[idx];
+        return q && q.vis >= c.visMin ? [q.x, q.y, q.z || 0] : null;
+      };
+      const nose = p(POSE.NOSE);
+      const ls = p(POSE.LEFT_SHOULDER), rs = p(POSE.RIGHT_SHOULDER);
+      const le = p(POSE.LEFT_ELBOW), re = p(POSE.RIGHT_ELBOW);
+      const lw = p(POSE.LEFT_WRIST), rw = p(POSE.RIGHT_WRIST);
+      const lh = p(POSE.LEFT_HIP), rh = p(POSE.RIGHT_HIP);
+      // Start where the prepare skill ends, for angles whose landmarks are never seen.
+      if (!st.imitation) st.imitation = { a: { ...c.seed }, lastSentVec: null };
+      const a = st.imitation.a;
+      const upd = (k, v) => { a[k] = deadbandUpdate(a[k], v, c.deadband); };
+      if (nose && ls && rs) {
+        const n = neckAngles(ls, rs, nose);
+        upd("neckH", n.neckH);
+        upd("neckV", n.neckV); // control.py compares pan here; fixed to compare tilt (Kai, 2026-12-23)
+      }
+      if (ls && lh && le) upd("shoulderL", shoulderAngle(ls, lh, le));
+      if (rs && rh && re) upd("shoulderR", shoulderAngle(rs, rh, re));
+      if (ls && le && lw) upd("elbowL", elbowAngle(ls, le, lw));
+      if (rs && re && rw) upd("elbowR", elbowAngle(rs, re, rw));
+      if (ls && rs && lh && rh) upd("spine", spineAngle(ls, rs, lh, rh));
+      const values = clampToProfile(profile, imitationValues(profile, a));
+      lastControlSnapshot = { phase: ctl.allowSend ? "control" : "gated", a: values, queueKey: ctl.queueKey };
+      const q = getCmdQueue(ctl.queueKey);
+      if (!ctl.allowSend) {
+        holdCmdQueue(q);
+        if (ctl.updateHud) statControlEl.textContent = ctl.statusHint || t("waitReady");
+        return null;
+      }
+      // Normally seated when Upper Body was chosen; this catches a robot that stood up since (Stand).
+      const targets = upperBodyTargets(ctl.robotIds);
+      const unseated = targets.filter((id) => !seatedRobots.has(id));
+      if (unseated.length) {
+        seatRobots(unseated, ctl.robotIds == null ? null : unseated);
+        st.imitation.lastSentVec = null; // send the first pose after the sit-up whatever it is
+        q.lastSentAngles = null;
+      }
+      if (performance.now() < seatHoldUntil) {
+        holdCmdQueue(q);
+        if (ctl.updateHud) statControlEl.textContent = t("upperSittingUp");
+        return null;
+      }
+      q.held = false;
+      if (ctl.updateHud) statCalibEl.textContent = profile.label + " · imitation";
+      const vec = IMITATION_KEYS.map((k) => a[k]);
+      if (!changedEnough(st.imitation.lastSentVec, vec, c.sendNorm)) return null; // control_loop gate
+      st.imitation.lastSentVec = vec;
+      // control.py's own two gates are enough: skip the queue's per-joint 3° deadband.
+      return queueJointValues(values, { ...ctl, skipDeadband: true });
+    }
+
+    /** Robots that have done the Upper Body sit-up (prepare) and have not stood up since. */
+    const seatedRobots = new Set();
+    let seatHoldUntil = 0;
+    /** Bumped on stand-up, so a sit-up still sending its poses stops. */
+    let seatGen = 0;
+    /** Pause after each sit-up pose (unverified, tune on hardware), and the I stream's wait for all 5. */
+    const SIT_UP_FRAME_MS = 600;
+    /** After the last pose: let the robot settle in the sitting pose before tracking moves it (unverified). */
+    const SIT_UP_SETTLE_MS = 1000;
+
+    function upperBodyTargets(robotIds) {
+      const ids = connectedRobotsOrdered().map((r) => r.id);
+      return robotIds == null ? ids : ids.filter((id) => robotIds.includes(id));
+    }
+
+    /**
+     * Upper Body: sit up every connected robot that is still standing, as soon as the mode is chosen or a
+     * robot connects, so the sit-up is done before pairing ends and mirroring starts (Kai, 2026-12-23).
+     */
+    function seatConnectedRobotsIfUpper() {
+      if (trackMode !== "upper") return;
+      const targets = upperBodyTargets(null);
+      const unseated = targets.filter((id) => !seatedRobots.has(id));
+      if (unseated.length) seatRobots(unseated, unseated.length === targets.length ? null : unseated);
+    }
+
+    /** control.py start: gyro off, the prepare skill (sit up), blue flash. */
+    function seatRobots(ids, robotIds) {
+      const profile = activeProfile();
+      for (const id of ids) seatedRobots.add(id);
+      seatHoldUntil = Infinity; // until the last pose is sent and has settled (set below)
+      const gen = ++seatGen;
+      addConsoleMessage("Upper Body: sitting up (prepare)", "good");
+      (async () => {
+        // Gyro balance off right before sitting up: a rest (d) since connect turns it back on
+        // (serial log 2026-12-23 21:14:21: d, then G), and gyro corrections fight the sitting pose.
+        if (profile.gyroToggle) await turnGyroOffByToggle(profile.gyroToggle);
+        else if (profile.gyroOffCmd) {
+          const g = profile.gyroOffCmd;
+          try {
+            await sendRobotCommand(encodeCommand(g.token, g.params), { token: g.token, timeoutMs: 800, robotIds });
+          } catch (e) {
+            addConsoleMessage(g.label + ": " + (e.message || e), "warn");
+          }
+        }
+        // control.py:101 also sends a C blue flash. Not sent: on Nybble Q without the RGB ultrasonic module,
+        // C stopped the robot from answering for about 24 s (serial log 2026-12-23 21:00:18 → 21:00:42).
+        // prepare's 5 poses as I commands with a pause each, not the K skill: over Bluetooth an I
+        // after K hung Nybble Q in 3 of 3 runs (needs a power cycle). Finger mode's I stream works.
+        const frames = sitUpFrames(profile);
+        for (let f = 0; f < frames.length; f++) {
+          if (gen !== seatGen) return; // stood up (Stand, mode or robot change) mid sit-up
+          try {
+            await sendRobotCommand(encodeCommand("I", frames[f]), { token: "I", timeoutMs: 300, robotIds });
+          } catch (e) {
+            /* the ack is only observed; the pause below paces the poses */
+          }
+          await new Promise((r) => setTimeout(r, SIT_UP_FRAME_MS));
+        }
+        if (gen !== seatGen) return;
+        // Tracking starts only now: a fixed wait ran out before pose 4 and the robot fell (2026-12-23 21:27:12).
+        seatHoldUntil = performance.now() + SIT_UP_SETTLE_MS;
+        addConsoleMessage("Sent prepare as " + frames.length + " I poses; tracking in " + SIT_UP_SETTLE_MS + " ms", "good");
+      })();
+    }
+
+    /**
+     * Classic Nybble: G toggles gyro balance and replies G (now on) or g (now off), reaction.h:127-128.
+     * Send it, and once more if the reply says on. USB / Bluetooth only (the reply is read from serial).
+     */
+    async function turnGyroOffByToggle(token) {
+      if (!transport.isConnected()) return;
+      for (let i = 0; i < 2; i++) {
+        const from = transport.serialPos();
+        await transport.send(token, { addNewline: true, logConsole: false, logSerial: false });
+        await new Promise((r) => setTimeout(r, 400));
+        const lines = transport.serialSince(from).split(/\r?\n/).map((l) => l.trim());
+        if (lines.includes("g")) {
+          addConsoleMessage("Gyro balance off (g)", "good");
+          return;
+        }
+        if (!lines.includes("G")) {
+          addConsoleMessage("Gyro toggle: no G/g reply; state unknown", "warn");
+          return;
+        }
+      }
+    }
+
+    /** Leave the sitting pose: kup to every seated robot that is still connected. */
+    function unseatRobots({ send = true } = {}) {
+      if (!seatedRobots.size) return;
+      const connected = connectedRobotsOrdered().map((r) => r.id);
+      const ids = [...seatedRobots].filter((id) => connected.includes(id));
+      seatedRobots.clear();
+      seatHoldUntil = 0;
+      seatGen++;
+      if (!send || !ids.length) return;
+      const c = activeProfile().standCmd;
+      sendRobotCommand(encodeCommand(c.token, c.params), { token: c.token, timeoutMs: 3000 })
+        .then((via) => addConsoleMessage("Upper Body: standing up, sent " + c.label + " → " + via, "good"))
+        .catch((e) => addConsoleMessage(c.label + " failed: " + (e.message || e), "warn"));
+    }
+
+    /** Body-pose controllers, keyed by trackMode (TRACK_MODES in robot-profiles.js). */
+    const POSE_CONTROLLERS = {
+      elbow({ pitches, st, ctl }) {
+        if (
+          !st.calibLocked &&
+          (st.readyGate.phase === READY_PHASE.READY_FLASH ||
+            st.readyGate.phase === READY_PHASE.CONTROLLING)
+        ) {
+          lockStretchCalibration(st, pitches);
+        }
+        return updateGaitControl(pitches, ctl);
+      },
+      upper({ pts, st, ctl }) {
+        return updateImitationPoseControl(pts, st, ctl);
+      },
+    };
 
     // ——— Serial transport (adapted from PetoiWebCoding ComposerTransport) ———
     function isLikelyBluetoothSerialPortInfo(portInfo) {
@@ -4675,7 +4846,7 @@
         this.port = null;
         this.reader = null;
         this.writer = null;
-        this.serialBuffer = "";
+        this.serialLog = new SerialLog();
         this.keepReading = false;
         this.lineCarry = "";
         this.onLine = null;
@@ -4696,6 +4867,20 @@
         );
       }
 
+      /** Received text still kept (read-only; positions come from serialPos()). */
+      get serialBuffer() {
+        return this.serialLog.text;
+      }
+
+      /** Absolute position in the received text; still valid after the buffer is trimmed. */
+      serialPos() {
+        return this.serialLog.pos();
+      }
+
+      serialSince(pos) {
+        return this.serialLog.since(pos);
+      }
+
       bleName() {
         return (this.ble && this.ble.name) || "";
       }
@@ -4706,35 +4891,18 @@
       }
 
       _createBleWriter(rx) {
-        let queue = Promise.resolve();
-        return {
-          write(data) {
-            const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
-            const run = queue.catch(() => {}).then(async () => {
-              for (let offset = 0; offset < bytes.length; offset += BLE_WRITE_CHUNK) {
-                const chunk = bytes.slice(offset, offset + BLE_WRITE_CHUNK);
-                if (
-                  rx.properties.writeWithoutResponse &&
-                  typeof rx.writeValueWithoutResponse === "function"
-                ) {
-                  await rx.writeValueWithoutResponse(chunk);
-                } else {
-                  await rx.writeValue(chunk);
-                }
-              }
-            });
-            queue = run;
-            return run;
-          },
-        };
+        // One frame at a time, each waiting for its echo; see createEchoPacedWriter (ble-uart.js).
+        return createEchoPacedWriter(rx, this.serialLog, {
+          split: (bytes) => splitIFrame(bytes, BLE_WRITE_CHUNK),
+          chunkLen: BLE_WRITE_CHUNK,
+          echoMs: (tok) => (tok === "I" ? BLE_ECHO_MS_I : BLE_ECHO_MS_OTHER),
+          onTimeout: (tok) => addConsoleMessage("BLE: no " + tok + " echo; sending the rest anyway", "warn"),
+        });
       }
 
       ingestSerialText(chunk) {
         if (!chunk) return;
-        this.serialBuffer += chunk;
-        if (this.serialBuffer.length > 16000) {
-          this.serialBuffer = this.serialBuffer.slice(-8000);
-        }
+        this.serialLog.append(chunk);
         this.lineCarry += chunk;
         const parts = this.lineCarry.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
         this.lineCarry = parts.pop() || "";
@@ -4759,7 +4927,7 @@
       }
 
       /**
-       * Nordic UART. requestDevice() must already have run in the click handler.
+       * Nordic UART or JDY-23 (NyBoard). requestDevice() must already have run in the click handler.
        * Drops USB and Wi-Fi so pose commands stay on this quicker link.
        */
       async attachBle(device) {
@@ -4768,9 +4936,7 @@
         let server;
         try {
           server = await device.gatt.connect();
-          const service = await server.getPrimaryService(BLE_UART_SERVICE);
-          const rx = await service.getCharacteristic(BLE_UART_RX);
-          const tx = await service.getCharacteristic(BLE_UART_TX);
+          const { rx, tx } = await openBleUart(server); // Nordic UART, or the NyBoard's JDY-23
           this.bleDecoder = new TextDecoder();
           const onNotify = (event) => {
             const value = event && event.target ? event.target.value : null;
@@ -4787,7 +4953,7 @@
             name: device.name || "Bluetooth",
             closing: false,
           };
-          this.serialBuffer = "";
+          this.serialLog.clear();
           this.lineCarry = "";
           if (this._bleDevice && this._onBleDisconnect) {
             this._bleDevice.removeEventListener("gattserverdisconnected", this._onBleDisconnect);
@@ -4816,7 +4982,7 @@
         setSerialConnectedUI(true, this.ble.name);
         refreshConnectedUi();
         addConsoleMessage("Bluetooth connected: " + this.ble.name, "good");
-        sendConnectInitCmds({ serial: true });
+        initBleAfterBanner(this.serialPos());
         return this.ble.name;
       }
 
@@ -4854,7 +5020,7 @@
         this.writer = port.writable.getWriter();
         this.reader = port.readable.getReader();
         this.keepReading = true;
-        this.serialBuffer = "";
+        this.serialLog.clear();
         this.lineCarry = "";
         this.startReadLoop();
         const name = getPortDisplayName(port) + " @ " + actualBaud;
@@ -4900,34 +5066,16 @@
         if (logConsole) addConsoleMessage("Sent: " + display, "sent");
       }
 
-      async waitForToken(token, timeoutMs = 10000, fromIndex) {
-        const start = Date.now();
-        let lastIndex = typeof fromIndex === "number" ? fromIndex : this.serialBuffer.length;
-        while (Date.now() - start < timeoutMs) {
-          const currentLen = this.serialBuffer.length;
-          if (currentLen > lastIndex) {
-            const fragment = this.serialBuffer.substring(lastIndex, currentLen);
-            lastIndex = currentLen;
-            const lines = fragment
-              .replace(/\r\n/g, "\n")
-              .replace(/\r/g, "\n")
-              .split("\n")
-              .map((s) => s.trim())
-              .filter(Boolean);
-            if (lines.includes(token)) return true;
-          }
-          await new Promise((r) => setTimeout(r, 10));
-        }
-        throw new Error("Token timeout: " + token);
+      async waitForToken(token, timeoutMs = 10000, fromPos) {
+        return waitForTokenIn(this.serialLog, token, timeoutMs, typeof fromPos === "number" ? fromPos : undefined);
       }
 
       /** Listen for "IP Address: x.x.x.x" in serial buffer from fromIndex (no send). */
       async waitForWifiIp(timeoutMs = 8000, fromIndex) {
-        const from =
-          typeof fromIndex === "number" ? fromIndex : this.serialBuffer.length;
+        const from = typeof fromIndex === "number" ? fromIndex : this.serialPos();
         const start = Date.now();
         while (Date.now() - start < timeoutMs) {
-          const fragment = this.serialBuffer.slice(from);
+          const fragment = this.serialSince(from);
           const m = fragment.match(/IP Address:\s*(\d{1,3}(?:\.\d{1,3}){3})/i);
           if (m) {
             const ip = normalizeIp(m[1]);
@@ -4939,7 +5087,7 @@
       }
 
       async queryWifiIp(timeoutMs = 3000) {
-        const from = this.serialBuffer.length;
+        const from = this.serialPos();
         await this.send("w", { logConsole: true });
         const ip = await this.waitForWifiIp(timeoutMs, from);
         if (ip) updateQuickConnectButton(ip);
@@ -5009,6 +5157,7 @@
     const transport = new RobotTransport();
 
     async function openSerialPort() {
+      addConsoleMessage(t("usbPickHint"), "warn");
       try {
         await transport.connect();
       } catch (e) {
@@ -5025,6 +5174,7 @@
       // robot keeps the last stick value forever, and disconnecting first guarantees
       // they never arrive.
       if (trackMode === "eye") await releaseEyeLook();
+      const wasBle = transport.isBle();
       await transport.disconnect();
       refreshConnectedUi();
       addConsoleMessage(wasBle ? "Bluetooth disconnected" : "Serial disconnected", "warn");
@@ -5058,8 +5208,9 @@
       let device;
       try {
         device = await navigator.bluetooth.requestDevice({
-          filters: names.map((namePrefix) => ({ namePrefix })),
-          optionalServices: [BLE_UART_SERVICE],
+          // "Petoi" also matches the NyBoard dongle's "PetoiBLE-xxxx"; the service filter catches renamed dongles.
+          filters: [...names.map((namePrefix) => ({ namePrefix })), { services: [JDY23_UART.service] }],
+          optionalServices: BLE_OPTIONAL_SERVICES,
         });
       } catch (error) {
         if (error && (error.name === "NotFoundError" || error.name === "AbortError")) {
@@ -5121,11 +5272,11 @@
           return;
         }
         if (transport.isConnected()) {
-          addConsoleMessage("Quick Connect: serial active, querying IP (w)…");
+          addConsoleMessage("Wi-Fi Connect: serial active, querying IP (w)…");
           const ip = await transport.queryWifiIp(3500);
           if (ip) {
             setDeviceIp(ip, { connectWs: true, log: false });
-            addConsoleMessage("Quick Connect OK (serial): " + ip, "good");
+            addConsoleMessage("Wi-Fi Connect OK (serial): " + ip, "good");
             refreshConnectedUi();
           } else {
             addConsoleMessage("No IP from serial — open WiFi dialog", "warn");
@@ -5143,7 +5294,7 @@
         }
 
         if (candidates.length) {
-          addConsoleMessage("Quick Connect: connecting WiFi device(s)…");
+          addConsoleMessage("Wi-Fi Connect: connecting WiFi device(s)…");
           let anyOk = false;
           for (const ip of candidates) {
             try {
@@ -5158,10 +5309,10 @@
           return;
         }
 
-        addConsoleMessage("Quick Connect: no serial / no IP — open WiFi dialog", "warn");
+        addConsoleMessage("Wi-Fi Connect: no serial / no IP — open Wi-Fi dialog", "warn");
         showWifiDialog();
       } catch (e) {
-        addConsoleMessage("Quick Connect failed: " + (e.message || e), "error");
+        addConsoleMessage("Wi-Fi Connect failed: " + (e.message || e), "error");
         showWifiDialog();
       } finally {
         quickConnectBtn.disabled = false;
@@ -5250,7 +5401,7 @@
         return;
       }
       try {
-        const from = transport.serialBuffer.length;
+        const from = transport.serialPos();
         await transport.send(`w%${ssid}%${password}`);
         addConsoleMessage("WiFi config sent, waiting for IP…");
         let ip = await transport.waitForWifiIp(8000, from);
@@ -5425,6 +5576,9 @@
       return {
         x: frame.videoX + lm.x * frame.videoW,
         y: frame.videoY + lm.y * frame.videoH,
+        // Raw model z, not scaled to pixels: the original scales only x and y to the image
+        // (blazepose_utils.py denormalize_landmarks), so its z is tiny next to x and y.
+        z: lm.z ?? 0,
         vis: lm.visibility ?? lm.presence ?? 1,
       };
     }
@@ -5465,6 +5619,108 @@
       ctx.strokeStyle = "rgba(0,0,0,0.55)";
       ctx.stroke();
       if (label) drawUnmirroredText(pt.x, pt.y, label, "#fff", -(radius + 6));
+    }
+
+    /** Upper Body: neck line, and a ring around the head once nose and both eyes are found. */
+    /** Finger mode: keep the head (nose, both ears) of the closest person, judged by shoulder width. */
+    function updateFingerHead(result, now) {
+      const vmin = activeProfile().fingerHead.visMin;
+      let best = null, bestW = -1;
+      for (const lms of (result && result.landmarks) || []) {
+        const g = (i) => {
+          const c = lms[i] && landmarkToClient(lms[i]);
+          return c && c.vis >= vmin ? c : null;
+        };
+        const nose = g(POSE.NOSE), lEar = g(POSE.LEFT_EAR), rEar = g(POSE.RIGHT_EAR);
+        if (!nose || !lEar || !rEar) continue;
+        const ls = lms[POSE.LEFT_SHOULDER] && landmarkToClient(lms[POSE.LEFT_SHOULDER]);
+        const rs = lms[POSE.RIGHT_SHOULDER] && landmarkToClient(lms[POSE.RIGHT_SHOULDER]);
+        const w = ls && rs ? Math.hypot(ls.x - rs.x, ls.y - rs.y) : Math.hypot(lEar.x - rEar.x, lEar.y - rEar.y);
+        if (w > bestW) { bestW = w; best = { nose, lEar, rEar, t: now }; }
+      }
+      if (best) fingerHeadPts = best;
+    }
+
+    /**
+     * Finger mode head pan/tilt for this player, 1€-smoothed. The tilt baseline is taken once READY shows.
+     * Head lost → the last angles (holds). Returns null before the first head after READY.
+     */
+    function fingerHeadAngles(st, now) {
+      const hc = activeProfile().fingerHead;
+      if (!hc) return null;
+      const h = fingerHeadPts && now - fingerHeadPts.t < FINGER_HEAD_STALE_MS ? fingerHeadPts : null;
+      const ready = st.readyGate.phase === READY_PHASE.READY_FLASH || st.readyGate.phase === READY_PHASE.CONTROLLING;
+      if (h && ready) {
+        let raw = headFollowAngles(hc, h.nose, h.lEar, h.rEar, st.headTiltBase ?? 0, st.headRollBase ?? 0);
+        if (raw && st.headTiltBase == null) {
+          st.headTiltBase = raw.rawTilt; // the player's natural pose = level
+          st.headRollBase = raw.rawRoll;
+          raw = headFollowAngles(hc, h.nose, h.lEar, h.rEar, st.headTiltBase, st.headRollBase);
+        }
+        if (raw) {
+          const step = trackMode === "fingerStep";
+          const hf = step ? HEAD_FILTER_STEP : HEAD_FILTER;
+          if (!st.headFilters) st.headFilters = [new OneEuroFilter(hf.mincutoff, hf.beta), new OneEuroFilter(hf.mincutoff, hf.beta)];
+          const panF = st.headFilters[0].filter(raw.pan, now);
+          const tiltF = st.headFilters[1].filter(raw.tilt, now);
+          if (!step) {
+            st.headLast = { pan: panF, tilt: tiltF };
+          } else {
+            if (!st.headOut) st.headOut = { pan: panF, tilt: tiltF };
+            // Finger Step: hold the last target until the filtered angle really moves.
+            if (panF != null && Math.abs(panF - st.headOut.pan) >= HEAD_OUTPUT_DEADBAND_STEP) st.headOut.pan = panF;
+            if (tiltF != null && Math.abs(tiltF - st.headOut.tilt) >= HEAD_OUTPUT_DEADBAND_STEP) st.headOut.tilt = tiltF;
+            st.headLast = { pan: st.headOut.pan, tilt: st.headOut.tilt };
+          }
+        }
+      }
+      return st.headLast || null;
+    }
+
+    /** Finger mode tail from the left thumb's spread, 1€-smoothed; base taken at READY; thumb lost → holds. */
+    function fingerTailAngle(st, sample, now) {
+      const tc = activeProfile().fingerTail;
+      if (!tc) return null;
+      const ready = st.readyGate.phase === READY_PHASE.READY_FLASH || st.readyGate.phase === READY_PHASE.CONTROLLING;
+      const spread = sample.left ? thumbSpreadDeg(sample.left.world) : null; // 3D, not the flat image
+      st.tailSpread = spread;
+      if (ready && spread != null) {
+        if (st.tailBase == null) st.tailBase = spread; // thumb at READY = tail centred
+        if (!st.tailFilter) st.tailFilter = new OneEuroFilter(TAIL_FILTER.mincutoff, TAIL_FILTER.beta);
+        st.tailLast = st.tailFilter.filter(tailFromThumb(tc, spread, st.tailBase), now);
+      }
+      return st.tailLast ?? null;
+    }
+
+    function drawFingerHead() {
+      const h = fingerHeadPts;
+      if (!h || performance.now() - h.t >= FINGER_HEAD_STALE_MS) return;
+      ctx.beginPath();
+      ctx.moveTo(h.lEar.x, h.lEar.y);
+      ctx.lineTo(h.rEar.x, h.rEar.y);
+      ctx.strokeStyle = LINE.skeleton;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(h.nose.x, h.nose.y, 10, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    function drawUpperBodyHead(pts) {
+      const n = pts[POSE.NOSE], le = pts[POSE.LEFT_EYE], re = pts[POSE.RIGHT_EYE];
+      const ls = pts[POSE.LEFT_SHOULDER], rs = pts[POSE.RIGHT_SHOULDER];
+      if (n && ls && rs) {
+        const neck = { x: (ls.x + rs.x) / 2, y: (ls.y + rs.y) / 2, vis: Math.min(ls.vis, rs.vis) };
+        drawSegment(n, neck, LINE.skeleton, LINE_W.skeleton);
+      }
+      if (!n || !le || !re || n.vis < VIS_MIN || le.vis < VIS_MIN || re.vis < VIS_MIN) return;
+      const cx = (n.x + le.x + re.x) / 3, cy = (n.y + le.y + re.y) / 3;
+      const r = Math.max(18, Math.hypot(le.x - re.x, le.y - re.y) * 1.6);
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.strokeStyle = LINE.skeleton;
+      ctx.lineWidth = 4;
+      ctx.stroke();
     }
 
     function drawSegment(a, b, color, width) {
@@ -5783,6 +6039,9 @@
       let kneeCount = 0;
       const lines = [];
       const now = performance.now();
+      const upper = trackMode === "upper"; // Upper Body: head must be found, no knees
+      const isLegalPose = upper ? isLegalUpperBody : isLegalSitOrStand;
+      const illegalKey = upper ? "poseIllegalUpper" : "poseIllegal";
 
       const posePtsList = poses.map((lm, i) => {
         const pts = lm.map(landmarkToClient);
@@ -5818,7 +6077,7 @@
       const visiblePeople = people.filter((p) => p.pts);
       // Truly empty: no live or ghost tracks
       if (!people.length) {
-        showReadyPrompts([], { emptyFramePrompt: t("poseIllegal") });
+        showReadyPrompts([], { emptyFramePrompt: t(illegalKey) });
         showBodyIpLabels([]);
         coordTextEl.textContent = t("noBody");
         for (const q of cmdQueues.values()) holdCmdQueue(q);
@@ -5843,7 +6102,15 @@
         if (asg && asg.isController) {
           updateReadyGateState(st.readyGate, person.pts, now, {
             label: "P" + person.trackId,
-            readyFlashText: () => t("readyFlash-body"),
+            // Upper Body: the head must be found to pair; once controlling, shoulders are enough,
+            // so a boxing guard over the face doesn't hold commands (control.py never holds; each
+            // angle just keeps its last value while its points are hidden).
+            isLegal: upper
+              ? (pts) => (st.readyGate.phase === READY_PHASE.CONTROLLING ? isUpperBodyTracked(pts) : isLegalUpperBody(pts))
+              : isLegalPose,
+            illegalText: () => t(illegalKey),
+            armedText: upper ? () => t("raiseArmsPromptUpper") : undefined,
+            readyFlashText: () => t(upper ? "readyFlash-upper" : "readyFlash-body"),
             onHardReset: () => {
               resetPlayerCalibration(st);
               holdPlayerCommands(asg);
@@ -5851,7 +6118,7 @@
             },
           });
         } else {
-          st.readyGate.legal = isLegalSitOrStand(person.pts);
+          st.readyGate.legal = isLegalPose(person.pts);
           st.readyGate.prompt = "";
         }
       }
@@ -5880,24 +6147,34 @@
 
         const legal = isController
           ? st.readyGate.legal
-          : isLegalSitOrStand(pts);
+          : isLegalPose(pts);
         // Illegal pose / 5s grace before reset: do not send joint commands
         if (isController && !legal) {
           holdPlayerCommands(asg);
         }
         const center = navelCenter(pts);
 
-        for (const [i, j] of POSE_CONNECTIONS) {
-          drawSegment(pts[i], pts[j], LINE.skeleton, LINE_W.skeleton);
-        }
+        if (upper) {
+          for (const [i, j] of POSE_CONNECTIONS) {
+            if (UPPER_BODY_POINTS.includes(i) && UPPER_BODY_POINTS.includes(j)) {
+              drawSegment(pts[i], pts[j], LINE.skeleton, LINE_W.skeleton);
+            }
+          }
+          for (const idx of UPPER_BODY_POINTS) drawJoint(pts[idx], LINE.skeleton, 7);
+          drawUpperBodyHead(pts);
+        } else {
+          for (const [i, j] of POSE_CONNECTIONS) {
+            drawSegment(pts[i], pts[j], LINE.skeleton, LINE_W.skeleton);
+          }
 
-        for (const idx of [
-          POSE.LEFT_SHOULDER, POSE.RIGHT_SHOULDER,
-          POSE.LEFT_WRIST, POSE.RIGHT_WRIST,
-          POSE.LEFT_HIP, POSE.RIGHT_HIP,
-          POSE.LEFT_ANKLE, POSE.RIGHT_ANKLE,
-        ]) {
-          drawJoint(pts[idx], LINE.skeleton, 7);
+          for (const idx of [
+            POSE.LEFT_SHOULDER, POSE.RIGHT_SHOULDER,
+            POSE.LEFT_WRIST, POSE.RIGHT_WRIST,
+            POSE.LEFT_HIP, POSE.RIGHT_HIP,
+            POSE.LEFT_ANKLE, POSE.RIGHT_ANKLE,
+          ]) {
+            drawJoint(pts[idx], LINE.skeleton, 7);
+          }
         }
 
         const ls = pts[POSE.LEFT_SHOULDER];
@@ -5913,11 +6190,11 @@
 
         if (le.vis >= VIS_MIN) elbowCount++;
         if (re.vis >= VIS_MIN) elbowCount++;
-        if (lk.vis >= VIS_MIN) kneeCount++;
-        if (rk.vis >= VIS_MIN) kneeCount++;
+        if (!upper && lk.vis >= VIS_MIN) kneeCount++;
+        if (!upper && rk.vis >= VIS_MIN) kneeCount++;
 
         if (center && legal) {
-          drawTorsoPitchAxis(pts, center);
+          if (!upper) drawTorsoPitchAxis(pts, center);
           const down2d = torsoDown2D(pts);
 
           const targets = [
@@ -5962,15 +6239,6 @@
           const pitchSrc = bodyFrame ? "3D" : "2D";
 
           if (isController) {
-            // At READY: lock stretch pose — elbow avg → a_min, knee avg → a_max
-            if (
-              !st.calibLocked &&
-              (st.readyGate.phase === READY_PHASE.READY_FLASH ||
-                st.readyGate.phase === READY_PHASE.CONTROLLING)
-            ) {
-              lockStretchCalibration(st, pitches);
-            }
-
             // Each controller is independent — one person's illegal / not-ready
             // must not block the other person's robot commands.
             // Must be CONTROLLING and currently legal (no send during illegal wait).
@@ -5979,7 +6247,7 @@
               !!st.readyGate.legal &&
               st.readyGate.illegalSince == null;
             const statusHint = !st.readyGate.legal
-              ? t("poseIllegal").split("\n")[0] + " · hold"
+              ? t(illegalKey).split("\n")[0] + " · hold"
               : t("waitReady") +
                 " · " +
                 (st.readyGate.prompt || st.readyGate.phase);
@@ -5992,7 +6260,7 @@
               controlLayout.mode === "sync" ? null : asg.robotIds.slice();
 
             if (!st.angleFilters) st.angleFilters = createAngleFilters();
-            updateGaitControl(pitches, {
+            const ctl = {
               allowSend: allowSend && queueKey !== "__none__",
               trackers: st.trackers,
               angleFilters: st.angleFilters,
@@ -6002,7 +6270,8 @@
               readyPhase: st.readyGate.phase,
               statusHint,
               updateHud: pi === 0 || (asg && asg.column === 0),
-            });
+            };
+            POSE_CONTROLLERS[trackMode]({ pts, pitches, st, ctl });
           }
 
           const role = !asg
@@ -6023,7 +6292,7 @@
               `  ready: ${st.readyGate.phase}` +
                 (st.readyGate.prompt ? ` — ${st.readyGate.prompt}` : "")
             );
-            lines.push(
+            if (!upper) lines.push(
               `  map: stretch calib pitch°[min..max] → a[b+${ANGLE_RANGE}..b-${ANGLE_RANGE}]` +
                 (st.calibLocked ? " (locked)" : " (pending)")
             );
@@ -6032,7 +6301,7 @@
           for (let ti = 0; ti < targets.length; ti++) {
             const tg = targets[ti];
             const pitch = pitches[ti];
-            drawLimbPitch(tg.proximal, tg.joint, pitch, tg.tag, down2d);
+            if (!upper) drawLimbPitch(tg.proximal, tg.joint, pitch, tg.tag, down2d);
             if (isController && st.trackers) {
               const tr = st.trackers[ti];
               let extra = fmtPitch(pitch);
@@ -6054,21 +6323,21 @@
               lastControlSnapshot.phase === "warmup")
           ) {
             const { a } = lastControlSnapshot;
-            lines.push(`  b=[${B_BASE.join(",")}]  range=±${ANGLE_RANGE}`);
+            lines.push(`  b=[${activeProfile().neutral.join(",")}]  range=±${ANGLE_RANGE}`);
             lines.push(`  a=[${a.join(",")}]`);
             lines.push(
-              `  I ${ROBOT_JOINT_IDS.map((id, i) => id + " " + a[i]).join(" ")} (bin)`
+              `  I ${activeProfile().jointIds.map((id, i) => id + " " + a[i]).join(" ")} (bin)`
             );
           }
         } else {
           lines.push(`P#${person.trackId}`);
           if (!legal) {
-            lines.push("  " + t("poseIllegal").replace(/\n/g, " · "));
+            lines.push("  " + t(illegalKey).replace(/\n/g, " · "));
             if (isController) {
               lines.push("  send: held (illegal pose)");
               if (pi === 0 || (asg && asg.column === 0)) {
                 statControlEl.textContent =
-                  t("poseIllegal").split("\n")[0] + " · hold";
+                  t(illegalKey).split("\n")[0] + " · hold";
               }
             }
           } else {
@@ -6078,8 +6347,10 @@
 
         drawJoint(le, LINE.drop, 12);
         drawJoint(re, LINE.drop, 12);
-        drawJoint(lk, LINE.drop, 12);
-        drawJoint(rk, LINE.drop, 12);
+        if (!upper) {
+          drawJoint(lk, LINE.drop, 12);
+          drawJoint(rk, LINE.drop, 12);
+        }
       }
 
       showReadyPrompts(controlLayout.assignments, { now });
@@ -6317,6 +6588,7 @@
       };
     }
 
+    const THUMB_TAIL_COLOR = "#ff9f40";
     function drawHandBones(hand) {
       const pts = hand.pts;
       const indexColor = hand.pointingUp ? "#7cff6b" : "#58a6ff";
@@ -6332,6 +6604,12 @@
       }
       drawJoint(pts[HAND.INDEX_TIP], indexColor, 9);
       drawJoint(pts[HAND.MIDDLE_TIP], middleColor, 9);
+      if (hand.side === "Left" && activeProfile().fingerTail) {
+        // Left thumb drives the tail: highlight it while it is detected.
+        for (const [a, b] of [[1, 2], [2, 3], [3, 4]]) drawSegment(pts[a], pts[b], THUMB_TAIL_COLOR, 8);
+        drawJoint(pts[4], THUMB_TAIL_COLOR, 9);
+        drawUnmirroredText(pts[4].x, pts[4].y, "tail", THUMB_TAIL_COLOR, -16);
+      }
       drawJoint(pts[HAND.WRIST], "#00F0FF", 7, hand.side === "Left" ? "L" : "R");
       const tag = hand.side === "Left" ? "L" : "R";
       drawUnmirroredText(
@@ -6383,17 +6661,33 @@
       const lines = [];
       const handCount = (sample.left ? 1 : 0) + (sample.right ? 1 : 0);
       lines.push(
-        `mode=finger  hands=${handCount}  robots=${controlLayout.robotCount}`
+        `mode=${trackMode}  hands=${handCount}  robots=${controlLayout.robotCount}`
       );
 
+      const followHead = !!activeProfile().fingerHead && headTailFollowOn;
+      const headHint = followHead
+        ? "\n" + t(activeProfile().fingerHead.tiltJoint != null ? "fingerHeadBoth" : "fingerHeadPan")
+        : "";
+      const tailHint = activeProfile().fingerTail && headTailFollowOn ? "\n" + t("fingerTailHint") : "";
+      const headSeen = !!(fingerHeadPts && now - fingerHeadPts.t < FINGER_HEAD_STALE_MS);
+      // Finger Tracking: on robots with a head, pairing also needs the head; once controlling, the hands
+      // are enough (a lost head holds its last angle). Finger Step: hands alone pair.
+      const headRequired = trackMode === "finger" && followHead;
+      const headNeededHint = headRequired ? "\n" + t("headNeededHint") : "";
+      const headMissing =
+        headRequired && sample.legal && !headSeen && st.readyGate.phase !== READY_PHASE.CONTROLLING;
       if (asg && asg.isController) {
         updateReadyGateState(st.readyGate, sample, now, {
           label: "Hands",
-          isLegal: (s) => !!(s && s.legal),
+          isLegal: (s) =>
+            !!(s && s.legal) &&
+            (!headRequired || st.readyGate.phase === READY_PHASE.CONTROLLING || headSeen),
           isArmed: (s) => !!(s && s.peace),
-          illegalText: () => t("handsIllegal"),
-          armedText: () => t("peacePrompt"),
-          readyFlashText: () => t("readyFlash-finger"),
+          illegalText: () => t(headMissing ? "headIllegalFinger" : "handsIllegal"),
+          armedText: () =>
+            followHead ? t("peacePromptHead") + headHint + tailHint + headNeededHint : t("peacePrompt"),
+          readyFlashText: () =>
+            followHead ? t("readyFlash-finger-head") + headHint + tailHint : t("readyFlash-finger"),
           persistReadyFlash: true,
           illegalResetMs: FINGER_ILLEGAL_RESET_MS,
           onHardReset: () => {
@@ -6406,6 +6700,7 @@
 
       if (sample.left) drawHandBones(sample.left);
       if (sample.right) drawHandBones(sample.right);
+      if (activeProfile().fingerHead) drawFingerHead();
 
       const legal = !!(asg && asg.isController && st.readyGate.legal);
       if (asg && asg.isController && !legal) holdPlayerCommands(asg);
@@ -6423,9 +6718,7 @@
           st.readyGate.phase === READY_PHASE.CONTROLLING &&
           !!st.readyGate.legal &&
           st.readyGate.illegalSince == null;
-        const statusHint = !st.readyGate.legal
-          ? t("handsIllegal").split("\n")[0] + " · hold"
-          : t("waitReady") + " · " + (st.readyGate.prompt || st.readyGate.phase);
+        const statusHint = t("waitReady") + " · " + (st.readyGate.prompt || st.readyGate.phase);
         const queueKey =
           controlLayout.mode === "sync"
             ? "__sync__"
@@ -6433,10 +6726,31 @@
         const robotIds =
           controlLayout.mode === "sync" ? null : (asg.robotIds || []).slice();
         if (!st.angleFilters) st.angleFilters = createAngleFilters();
+        // 🪞 Mirror is applied once here; st.headLast / st.tailLast stay unmirrored.
+        // 🙂 off: head and tail centred (the filters still run, so turning it back on doesn't jump).
+        const follow = headTailFollow(fingerHeadAngles(st, now), fingerTailAngle(st, sample, now), headTailFollowOn, activeProfile());
+        const { head, tail } = mirrorHeadTail(follow.head, follow.tail, mirrorHeadTailOn);
+        if (activeProfile().fingerTail) {
+          lines.push(
+            `  tail: ${tail != null ? tail.toFixed(0) : "—"}  (thumb ${st.tailSpread != null ? st.tailSpread.toFixed(0) : "—"}°` +
+              (st.tailBase != null ? `, centred ${st.tailBase.toFixed(0)}°)` : ")")
+          );
+        }
+        if (activeProfile().fingerHead) {
+          const tilt = activeProfile().fingerHead.tiltJoint != null;
+          lines.push(
+            head
+              ? `  head: pan ${head.pan.toFixed(0)}` + (tilt ? `  tilt ${head.tilt.toFixed(0)}` : "")
+              : headTailFollowOn ? "  head: not found" : "  head: off (🙂)"
+          );
+        }
         updateGaitControl(pitches, {
+          head,
+          tail,
           allowSend: allowSend && queueKey !== "__none__",
           trackers: st.trackers,
           angleFilters: st.angleFilters,
+          liftStates: st.fingerLiftStates,
           now,
           queueKey,
           robotIds,
@@ -6448,31 +6762,34 @@
           `  ready: ${st.readyGate.phase}` +
             (st.readyGate.prompt ? ` — ${st.readyGate.prompt.replace(/\n/g, " ")}` : "")
         );
+        const liftHud = st.trackers[0] && st.trackers[0].freeEnd === "lift";
         lines.push(
-          `  map: index ${FINGER_INDEX_BEND.min}..${FINGER_INDEX_BEND.max}° / middle ${FINGER_MIDDLE_BEND.min}..${FINGER_MIDDLE_BEND.max}° → b±${ANGLE_RANGE}` +
+          (liftHud
+            ? `  lift: [${(st.fingerLiftStates || []).map((ls) => (ls.state ? "L" : "G")).join(" ")}]  ` +
+              `(LF RF RB LB; L=lifted G=ground, bend≥${FINGER_LIFT_HYSTERESIS.liftFrac} lifts, ≤${FINGER_LIFT_HYSTERESIS.landFrac} lands, ${FINGER_LIFT_HYSTERESIS.confirmFrames} frames)`
+            : `  map: index ${FINGER_INDEX_BEND.min}..${FINGER_INDEX_BEND.max}° / middle ${FINGER_MIDDLE_BEND.min}..${FINGER_MIDDLE_BEND.max}° → b±${ANGLE_RANGE}`) +
             (st.calibLocked ? " (locked)" : " (pending)")
         );
         const names = ["L-Index", "R-Index", "R-Mid", "L-Mid"];
         for (let ti = 0; ti < 4; ti++) {
           const tr = st.trackers[ti];
+          const ls = st.fingerLiftStates && st.fingerLiftStates[ti];
           let extra = fmtPitch(pitches[ti]);
-          if (tr && tr.ready) {
+          if (tr && tr.ready && liftHud) {
+            const th = fingerLiftThresholds(FINGER_BEND_RANGES[ti]);
+            extra += `  [${tr.minV.toFixed(0)}..${tr.maxV.toFixed(0)}] ground≤${th.landAt.toFixed(0)}° lift≥${th.liftAt.toFixed(0)}° → ${ls && ls.state ? "lifted" : "ground"}`;
+          } else if (tr && tr.ready) {
             const ang = tr.mapToAngle(pitches[ti], B_BASE[ti]);
             extra += `  [${tr.minV.toFixed(0)}..${tr.maxV.toFixed(0)}]→a=${ang != null ? ang.toFixed(0) : "—"}`;
           }
           lines.push(`  ${names[ti].padEnd(8)} ${extra}`);
         }
       } else {
-        lines.push(
-          "  " +
-            (handCount
-              ? t("handsIllegal").replace(/\n/g, " · ")
-              : t("noHands").replace(/\n/g, " · "))
-        );
+        const illegalKey = headMissing ? "headIllegalFinger" : handCount ? "handsIllegal" : "noHands";
+        lines.push("  " + t(illegalKey).replace(/\n/g, " · "));
         if (asg && asg.isController) {
-          lines.push("  send: held (hands lost)");
-          statControlEl.textContent =
-            t("handsIllegal").split("\n")[0] + " · hold";
+          lines.push("  send: held (" + (headMissing ? "head not found" : "hands lost") + ")");
+          statControlEl.textContent = t(illegalKey).split("\n")[0] + " · hold";
         }
       }
 
@@ -6803,6 +7120,7 @@
       btn.setAttribute("aria-pressed", on ? "true" : "false");
       btn.classList.toggle("active", on);
       btn.disabled = trackMode !== "eye";
+      btn.hidden = trackMode !== "eye"; // Step is Body Follow only
     }
 
     function toggleEyeWalk() {
@@ -7425,7 +7743,7 @@
     function tick() {
       rafId = requestAnimationFrame(tick);
       if (video.readyState < 2) return;
-      const fingerMode = trackMode === "finger";
+      const fingerMode = isFingerMode(trackMode);
       if (fingerMode ? !handLandmarker : !poseLandmarker) return;
 
       const now = performance.now();
@@ -7435,6 +7753,10 @@
       try {
         prepareOverlayFrame();
         if (fingerMode) {
+          // Every frame: at 43 fps with both models there was room, and every 2nd frame added lag (Kai, 2026-12-23).
+          if (activeProfile().fingerHead && poseLandmarker) {
+            updateFingerHead(poseLandmarker.detectForVideo(video, Math.round(now)), now);
+          }
           renderFingers(handLandmarker.detectForVideo(video, Math.round(now)));
         } else if (trackMode === "eye") {
           renderEyeTracking(
@@ -7485,6 +7807,8 @@
         addConsoleMessage(
           trackMode === "finger"
             ? `Camera started — index ${FINGER_INDEX_BEND.min}..${FINGER_INDEX_BEND.max}° and middle ${FINGER_MIDDLE_BEND.min}..${FINGER_MIDDLE_BEND.max}° fill b±${ANGLE_RANGE}`
+            : trackMode === "fingerStep"
+            ? `Camera started — finger bend: LF ${FINGER_BEND_RANGES[0].min}..${FINGER_BEND_RANGES[0].max}° / RF ${FINGER_BEND_RANGES[1].min}..${FINGER_BEND_RANGES[1].max}° / RB ${FINGER_BEND_RANGES[2].min}..${FINGER_BEND_RANGES[2].max}° / LB ${FINGER_BEND_RANGES[3].min}..${FINGER_BEND_RANGES[3].max}° → bend down lifts, straight lands`
             : `Camera started — stretch at READY locks elbows→a_min / knees→a_max (b±${ANGLE_RANGE}°)`,
           "good"
         );
@@ -7605,7 +7929,7 @@
 
     function refreshCameraButton() {
       if (document.body.classList.contains("camera-on")) return;
-      const ready = trackMode === "finger" ? !!handLandmarker : !!poseLandmarker;
+      const ready = isFingerMode(trackMode) ? !!handLandmarker : !!poseLandmarker;
       btnStart.disabled = !ready;
     }
 
@@ -7630,7 +7954,7 @@
         console.error(e);
         handLandmarker = null;
         addConsoleMessage("Hand model failed: " + (e.message || e), "error");
-        if (trackMode === "finger") {
+        if (isFingerMode(trackMode)) {
           showError(t("mediapipeError", { msg: e.message || e }));
         }
       }
@@ -7649,15 +7973,26 @@
         const vision = await FilesetResolver.forVisionTasks(WASM_URL);
         loadStatusEl.dataset.i18nKey = "loadingPose";
         loadStatusEl.textContent = t("loadingPose");
-        const modelPath = await resolvePoseModelPath();
-        try {
-          poseLandmarker = await createPoseLandmarker(vision, "GPU", modelPath);
-        } catch (gpuErr) {
-          console.warn("GPU delegate failed, falling back to CPU", gpuErr);
-          loadStatusEl.dataset.i18nKey = "loadingCpu";
-          loadStatusEl.textContent = t("loadingCpu");
-          poseLandmarker = await createPoseLandmarker(vision, "CPU", modelPath);
+        const makePose = async (modelPath) => {
+          try {
+            return await createPoseLandmarker(vision, "GPU", modelPath);
+          } catch (gpuErr) {
+            console.warn("GPU delegate failed, falling back to CPU", gpuErr);
+            loadStatusEl.dataset.i18nKey = "loadingCpu";
+            loadStatusEl.textContent = t("loadingCpu");
+            return await createPoseLandmarker(vision, "CPU", modelPath);
+          }
+        };
+        poseModelHeavy = false;
+        if (trackMode === "upper") {
+          try {
+            poseLandmarker = await makePose(CDN_POSE_MODEL_HEAVY);
+            poseModelHeavy = true;
+          } catch (e) {
+            addConsoleMessage("Heavy pose model unavailable (" + (e.message || e) + "); using lite", "warn");
+          }
         }
+        if (!poseLandmarker) poseLandmarker = await makePose(await resolvePoseModelPath());
         loadStatusEl.dataset.i18nKey = "loadingHand";
         loadStatusEl.textContent = t("loadingHand");
         await initHand(vision);
@@ -7667,7 +8002,7 @@
         refreshCameraButton();
         refreshModelSourceButtons();
         addConsoleMessage(
-          "Pose model ready (" + (poseModelSource === "cache" ? "CDN cache" : "local bundle") + ")",
+          "Pose model ready (" + (poseModelHeavy ? "heavy, CDN" : poseModelSource === "cache" ? "CDN cache" : "local bundle") + ")",
           "good"
         );
       } catch (e) {
@@ -7760,15 +8095,19 @@
 
     function trackModeTitleKey() {
       if (trackMode === "finger") return "modeFinger";
+      if (trackMode === "fingerStep") return "modeFingerStep";
       if (trackMode === "eye") return "modeEye";
+      if (trackMode === "upper") return "modeUpper";
       return "modeElbow";
     }
 
     function applyTrackModeChrome() {
-      const finger = trackMode === "finger";
+      const finger = isFingerMode(trackMode);
       for (const [id, mode] of [
         ["modeElbow", "elbow"],
+        ["modeUpper", "upper"],
         ["modeFinger", "finger"],
+        ["modeFingerStep", "fingerStep"],
         ["modeEye", "eye"],
       ]) {
         const btn = document.getElementById(id);
@@ -7776,6 +8115,7 @@
         const on = trackMode === mode;
         btn.classList.toggle("active", on);
         btn.setAttribute("aria-checked", on ? "true" : "false");
+        btn.disabled = !activeProfile().modes.includes(mode);
       }
       document.title = t(trackModeTitleKey());
       refreshEyeWalkButton();
@@ -7793,13 +8133,18 @@
       );
       setI18nText(
         document.getElementById("angleChartNoteCenter"),
-        finger ? "angleChartNoteCenterFinger" : "angleChartNoteCenter"
+        trackMode === "fingerStep"
+          ? "angleChartNoteCenterFingerStep"
+          : finger
+            ? "angleChartNoteCenterFinger"
+            : "angleChartNoteCenter"
       );
+      refreshMirrorButton();
     }
 
     function setTrackMode(mode) {
-      const next =
-        mode === "finger" || mode === "eye" || mode === "elbow" ? mode : "elbow";
+      const asked = ["finger", "fingerStep", "eye", "elbow", "upper"].includes(mode) ? mode : "finger";
+      const next = fallbackMode(activeProfile(), asked);
       if (next === trackMode) {
         applyTrackModeChrome();
         return;
@@ -7811,7 +8156,12 @@
         releaseEyeLook();
         showBodyFollowHint(null); // do not leave a stale banner over the next mode
       }
+      if (trackMode === "upper") unseatRobots(); // stand up out of the Upper Body sitting pose
+      const swapModel = (trackMode === "upper") !== (next === "upper"); // heavy model in Upper Body only
       trackMode = next;
+      fingerHeadPts = null; // a head seen in the last mode must not pair this one
+      if (swapModel) initPose();
+      seatConnectedRobotsIfUpper(); // sit up now, not after pairing
       playerStates.clear();
       personTracks = [];
       nextTrackId = 1;
@@ -7825,15 +8175,19 @@
       addConsoleMessage(
         trackMode === "finger"
           ? "Tracking mode: fingers (index→front legs, middle→back legs; straight→a_min)"
+          : trackMode === "fingerStep"
+          ? "Tracking mode: finger step (bend a finger down → its leg lifts forward; straighten → it lands)"
           : trackMode === "eye"
             ? "Tracking mode: eye contact (face position → pupils + body lean). " +
               "Tune live: EYE_TUNE.signX = -1 if pupils move away from you; EYE_TUNE.gain scales eyes and lean together."
-            : "Tracking mode: elbows & knees",
+            : trackMode === "upper"
+              ? "Tracking mode: upper body (OpenCat-Imitation: head, front legs, torso twist)"
+              : "Tracking mode: elbows & knees",
         "good"
       );
       if (document.body.classList.contains("camera-on")) {
         coordTextEl.textContent = t(
-          trackMode === "finger"
+          isFingerMode(trackMode)
             ? "noHands"
             : trackMode === "eye"
               ? "eyeNoFace"
@@ -7949,11 +8303,28 @@
         if (btn) btn.disabled = false;
       }
     }
+    {
+      const sel = document.getElementById("robotProfileSelect");
+      for (const p of Object.values(ROBOT_PROFILES)) {
+        const opt = document.createElement("option");
+        opt.value = p.id;
+        opt.textContent = p.label;
+        sel.append(opt);
+      }
+      sel.value = robotProfileId;
+      sel.addEventListener("change", () => setRobotProfile(sel.value));
+    }
     document.getElementById("modeElbow").addEventListener("click", () => {
       setTrackMode("elbow");
     });
+    document.getElementById("modeUpper").addEventListener("click", () => {
+      setTrackMode("upper");
+    });
     document.getElementById("modeFinger").addEventListener("click", () => {
       setTrackMode("finger");
+    });
+    document.getElementById("modeFingerStep").addEventListener("click", () => {
+      setTrackMode("fingerStep");
     });
     document.getElementById("modeEye").addEventListener("click", () => {
       setTrackMode("eye");
@@ -7985,6 +8356,17 @@
     btnUseLocalModel.addEventListener("click", useLocalPoseModel);
     openSerialBtn.addEventListener("click", openSerialPort);
     closeSerialBtn.addEventListener("click", closeSerialPort);
+    // Top-bar USB: same as the Serial Monitor's Connect USB / Close (toggle).
+    document.getElementById("usbConnectBtn").addEventListener("click", () => {
+      if (transport.isConnected() && !transport.isBle()) {
+        closeSerialPort();
+        return;
+      }
+      // Show the side pane so the Serial Monitor (port, replies) is in view; synchronous, so the port picker keeps the click.
+      if (!windowsToggle.closest(".main").classList.contains("windows-open")) windowsToggle.click();
+      serialContainer.scrollIntoView({ block: "nearest" });
+      openSerialPort();
+    });
     clearSerialBtn.addEventListener("click", clearSerialOutput);
     btnSendSerial.addEventListener("click", sendSerialData);
     serialInputEl.addEventListener("keydown", (e) => {
@@ -8007,7 +8389,15 @@
       showSerialTime = !showSerialTime;
       btnSerialTime.classList.toggle("active", showSerialTime);
     });
+    /** Help = shared Connect + Modes sections, then the current mode's help for the current robot. */
+    function renderHelpBody() {
+      const body = document.getElementById("helpBody");
+      if (!body) return;
+      body.innerHTML = helpSectionKeys(trackMode, activeProfile()).map((k) => t(k)).join("");
+      body.scrollTop = 0;
+    }
     function showHelpDialog() {
+      renderHelpBody();
       document.getElementById("helpOverlay").classList.add("visible");
       document.getElementById("helpDialog").classList.add("visible");
     }
@@ -8020,6 +8410,65 @@
     document.getElementById("helpOverlay").addEventListener("click", hideHelpDialog);
 
     btnResetCalib.addEventListener("click", resetCalibration);
+
+    /** kup answers k only after the move ends (about 1 s on Nybble Q, serial log 2026-12-23). */
+    const STAND_ACK_MS = 3000;
+
+    /** Standing pose (profile.standCmd), then every player redoes the ready step before control resumes. */
+    function standRobot() {
+      if (window.EYE_TUNE.walk) toggleEyeWalk(); // Step off (also ends a walk burst)
+      resetCalibration(); // clears queues and restarts every player's ready step
+      unseatRobots({ send: false }); // kup goes out below; Upper Body sits up again at the next READY
+      const c = activeProfile().standCmd;
+      if (!connectedRobotsOrdered().length) {
+        addConsoleMessage("Stand: " + t("notConnected"), "warn");
+        return;
+      }
+      sendRobotCommand(encodeCommand(c.token, c.params), { token: c.token, timeoutMs: STAND_ACK_MS })
+        .then((via) => addConsoleMessage("Sent " + c.label + " → " + via, "good"))
+        .catch((e) => addConsoleMessage(c.label + " failed: " + (e.message || e), "warn"));
+    }
+    document.getElementById("btnStand").addEventListener("click", standRobot);
+    function refreshMirrorButton() {
+      const btn = document.getElementById("btnMirror");
+      if (!btn) return;
+      const p = activeProfile();
+      btn.hidden = !(isFingerMode(trackMode) && (p.fingerHead || p.fingerTail) && headTailFollowOn);
+      btn.setAttribute("aria-pressed", mirrorHeadTailOn ? "true" : "false");
+      refreshHeadTailButton();
+    }
+    function refreshHeadTailButton() {
+      const btn = document.getElementById("btnHeadTail");
+      if (!btn) return;
+      const p = activeProfile();
+      btn.hidden = !(isFingerMode(trackMode) && (p.fingerHead || p.fingerTail));
+      btn.textContent = t(p.fingerTail ? "headTailFollowBoth" : "headTailFollowHead");
+      btn.setAttribute("aria-pressed", headTailFollowOn ? "true" : "false");
+    }
+    document.getElementById("btnHeadTail").addEventListener("click", () => {
+      headTailFollowOn = !headTailFollowOn;
+      try {
+        localStorage.setItem(HEAD_TAIL_STORAGE_KEY, headTailFollowOn ? "1" : "0");
+      } catch {
+        /* ignore */
+      }
+      refreshMirrorButton();
+      addConsoleMessage(
+        (activeProfile().fingerTail ? "Head & tail" : "Head") + " follow: " + (headTailFollowOn ? "on" : "off"),
+        "good"
+      );
+    });
+    document.getElementById("btnMirror").addEventListener("click", () => {
+      mirrorHeadTailOn = !mirrorHeadTailOn;
+      try {
+        localStorage.setItem(MIRROR_STORAGE_KEY, mirrorHeadTailOn ? "1" : "0");
+      } catch {
+        /* ignore */
+      }
+      refreshMirrorButton();
+      addConsoleMessage("Mirror head & tail: " + (mirrorHeadTailOn ? "on" : "off"), "good");
+    });
+    refreshMirrorButton();
     document.getElementById("btnResetCalibHud").addEventListener("click", resetCalibration);
     btnRotateCamera.addEventListener("click", rotateCameraView);
     windowsToggle.addEventListener("click", () => {
@@ -8034,8 +8483,16 @@
       windowsToggle.setAttribute("aria-label", t(labelKey));
       windowsToggle.title = t(labelKey);
     });
-    document.getElementById("langSelect").addEventListener("change", (e) => {
-      currentLang = e.target.value === "zh" ? "zh" : "en";
+    document.getElementById("langSelect").addEventListener("change", async (e) => {
+      const lang = SUPPORTED_LANGS.includes(e.target.value) ? e.target.value : "en";
+      try {
+        await loadLang(lang); // fetched once, then cached
+      } catch (err) {
+        console.error("UI strings (" + lang + ") failed to load", err);
+        e.target.value = currentLang;
+        return;
+      }
+      currentLang = lang;
       try {
         localStorage.setItem(LANG_STORAGE_KEY, currentLang);
       } catch {
@@ -8056,6 +8513,14 @@
       }
     });
     document.getElementById("wifiCancel").addEventListener("click", hideWifiDialog);
+    // "Or use serial…": open the side panel at the Serial Monitor so the user can plug in USB and click 🔌 Connect.
+    document.getElementById("wifiOpenSerial").addEventListener("click", () => {
+      hideWifiDialog();
+      if (!windowsToggle.closest(".main").classList.contains("windows-open")) windowsToggle.click();
+      serialContainer.scrollIntoView({ block: "nearest" });
+      const btn = document.getElementById("openSerialBtn");
+      if (btn && btn.offsetParent !== null) btn.focus();
+    });
     wifiOverlay.addEventListener("click", hideWifiDialog);
     document.getElementById("wifiConnectIp").addEventListener("click", connectWifiFromDialog);
     wifiDialogIp.addEventListener("keydown", (e) => {
@@ -8105,7 +8570,7 @@
       (navigator.bluetooth && typeof navigator.bluetooth.requestDevice === "function") ||
       navigator.serial
     ) {
-      addConsoleMessage("Ready. Use Bluetooth, Quick Connect, or Connect Serial Port.", "good");
+      addConsoleMessage("Ready. Use Bluetooth, Wi-Fi Connect, or the Serial Monitor's 🔌 Connect.", "good");
     }
     const savedIps = loadSavedIps();
     if (savedIps.length) {
@@ -8126,10 +8591,12 @@
     } else {
       refreshConnectedUi();
     }
-    addConsoleMessage(
-      `Gait map: stretch calib elbows→a_min, knees→a_max; pct↑→a↓; I 2..5; b±${ANGLE_RANGE}`,
-      "good"
-    );
+    if (trackMode === "elbow") {
+      addConsoleMessage(
+        `Gait map: stretch calib elbows→a_min, knees→a_max; pct↑→a↓; I 2..5; b±${ANGLE_RANGE}`,
+        "good"
+      );
+    }
     initPose();
   </script>
 </body>
