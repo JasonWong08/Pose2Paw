@@ -8358,8 +8358,14 @@
     closeSerialBtn.addEventListener("click", closeSerialPort);
     // Top-bar USB: same as the Serial Monitor's Connect USB / Close (toggle).
     document.getElementById("usbConnectBtn").addEventListener("click", () => {
-      if (transport.isConnected() && !transport.isBle()) closeSerialPort();
-      else openSerialPort();
+      if (transport.isConnected() && !transport.isBle()) {
+        closeSerialPort();
+        return;
+      }
+      // Show the side pane so the Serial Monitor (port, replies) is in view; synchronous, so the port picker keeps the click.
+      if (!windowsToggle.closest(".main").classList.contains("windows-open")) windowsToggle.click();
+      serialContainer.scrollIntoView({ block: "nearest" });
+      openSerialPort();
     });
     clearSerialBtn.addEventListener("click", clearSerialOutput);
     btnSendSerial.addEventListener("click", sendSerialData);
