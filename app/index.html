@@ -1533,7 +1533,7 @@
   <div class="modal-overlay" id="helpOverlay"></div>
   <div class="help-dialog" id="helpDialog" role="dialog" aria-labelledby="helpDialogTitle" aria-modal="true">
     <h3 id="helpDialogTitle" data-i18n="helpTitle">Help</h3>
-    <div class="help-body dark-scrollbar" id="helpBody" data-i18n-html="helpBodyHtml"></div>
+    <div class="help-body dark-scrollbar" id="helpBody"></div>
     <div class="dialog-actions">
       <button type="button" id="helpClose" data-i18n="btnCloseHelp">Close</button>
     </div>
@@ -1630,6 +1630,7 @@
       clampToProfile,
       isFingerMode,
       mirrorHeadTail,
+      helpSectionKeys,
       applyFingerHead,
       FINGER_BEND_RANGES,
       FINGER_LIFT_HYSTERESIS,
@@ -1707,6 +1708,7 @@
       });
       const langSelect = document.getElementById("langSelect");
       if (langSelect) langSelect.value = currentLang;
+      renderHelpBody();
       // Keep dynamic fields in sync when language changes
       if (typeof loadStatusEl !== "undefined" && loadStatusEl && loadStatusEl.dataset.i18nKey) {
         loadStatusEl.textContent = t(loadStatusEl.dataset.i18nKey);
@@ -8326,7 +8328,15 @@
       showSerialTime = !showSerialTime;
       btnSerialTime.classList.toggle("active", showSerialTime);
     });
+    /** Help = shared Connect + Modes sections, then the current mode's help for the current robot. */
+    function renderHelpBody() {
+      const body = document.getElementById("helpBody");
+      if (!body) return;
+      body.innerHTML = helpSectionKeys(trackMode, activeProfile()).map((k) => t(k)).join("");
+      body.scrollTop = 0;
+    }
     function showHelpDialog() {
+      renderHelpBody();
       document.getElementById("helpOverlay").classList.add("visible");
       document.getElementById("helpDialog").classList.add("visible");
     }

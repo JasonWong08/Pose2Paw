@@ -234,6 +234,37 @@ export function fallbackMode(profile, mode) {
 }
 
 /**
+ * Help dialog sections (i18n keys, in order) for this mode on this robot: the shared Connect section,
+ * the ultrasonic note if the profile's initCmds turn the sensor off (Xu), the Modes section, then the
+ * mode's own section, then head / tail / Mirror notes only where the profile has them. Rules match
+ * refreshMirrorButton() and renderFingers()'s headRequired in app/index.html.
+ */
+export function helpSectionKeys(mode, profile) {
+  const keys = ["helpConnectHtml"];
+  if (((profile && profile.initCmds) || []).some((c) => c.label === "Xu")) keys.push("helpUltrasonicOffHtml");
+  keys.push("helpModesHtml");
+  const modeKey = {
+    elbow: "helpModeElbowHtml",
+    upper: "helpModeUpperHtml",
+    finger: "helpModeFingerHtml",
+    fingerStep: "helpModeFingerStepHtml",
+    eye: "helpModeEyeHtml",
+  }[mode];
+  if (!modeKey) return keys;
+  keys.push(modeKey);
+  if (isFingerMode(mode)) {
+    const head = profile && profile.fingerHead;
+    const tail = profile && profile.fingerTail;
+    if (head && mode === "finger") keys.push("helpFingerHeadWaitHtml");
+    if (head) keys.push(head.tiltJoint != null ? "helpFingerHeadPanTiltHtml" : "helpFingerHeadPanHtml");
+    if (tail) keys.push("helpFingerTailHtml");
+    if (head || tail) keys.push("helpMirrorHtml");
+  }
+  if (mode === "elbow") keys.push("helpMultiPlayerHtml");
+  return keys;
+}
+
+/**
  * Gait output → joint values. deltas = [L-Elbow, R-Elbow, R-Knee, L-Knee], each
  * (a − B_BASE) within ±ANGLE_RANGE, times profile.gaitSigns, added to neutral at profile.gaitJoints.
  * For Quaddle this returns exactly today's angles.
