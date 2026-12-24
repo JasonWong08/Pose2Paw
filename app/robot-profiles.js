@@ -6,6 +6,27 @@
  *  finger = Finger, eye = Body Follow. Keep in step with POSE_CONTROLLERS in app/index.html. */
 export const TRACK_MODES = ["elbow", "upper", "finger", "eye"];
 
+/** OpenCat-Imitation, Nybble (opencat_imitation/control.py). */
+const NYBBLE_IMITATION = {
+  headTiltOffset: -45, backShoulder: -45, backKneeBase: -30, backKneeSpineDiv: 2, // control.py:116-127
+  // control.py:61-68 `prepare`: K skill, 5 frames, stand → sit → sit up on the back legs, front legs free.
+  // Header (-5 frames = behavior, 0, 0, 1), loop (0, 0, 0), then 16 angles + speed 8, 0, 0, 0 per frame.
+  prepare: [
+    -5, 0, 0, 1,
+    0, 0, 0,
+    -30, -80, -45, 0, -3, -3, 3, 3, 60, 60, -60, -60, -45, -45, 45, 45, 8, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 30, 30, -30, -30, 30, 30, -30, -30, 8, 0, 0, 0,
+    10, -20, 75, 0, -5, -5, 20, 20, 30, 30, -90, -90, 60, 60, -35, -35, 8, 0, 0, 0,
+    10, -20, 80, 0, -5, -5, 20, 20, 42, 42, -90, -90, 78, 78, -35, -35, 8, 0, 0, 0,
+    0, -54, 100, 0, -5, -5, 20, 20, -47, -47, -45, -45, 78, 78, -30, -30, 8, 0, 0, 0,
+  ],
+  // Angles whose imitationValues() equal prepare's last frame: the stream starts where the sit-up ends.
+  seed: { neckH: 0, neckV: -9, shoulderL: -47, shoulderR: -47, elbowL: 78, elbowR: 78, spine: 0 },
+  visMin: 0.5, // imitation.py --threshold default
+  deadband: 2, // control.py smallAngleThreshold
+  sendNorm: 3, // control.py control_loop: send when |Δangles| > 3
+};
+
 export const ROBOT_PROFILES = {
   quaddle: {
     id: "quaddle",
@@ -40,7 +61,7 @@ export const ROBOT_PROFILES = {
     gaitSigns: [1, 1, 1, 1], // flip one to -1 if that leg swings the wrong way (unverified on hardware)
     modes: ["upper", "finger"], // Upper Body = OpenCat-Imitation; no Elbow & Knee, no Body Follow
     standCmd: { token: "k", params: ["up"], label: "kup" }, // standing pose (Instinct*.h `up`)
-    imitation: { headTiltOffset: -45, backShoulder: -45, backKneeBase: -30, backKneeSpineDiv: 2 }, // control.py, Nybble
+    imitation: NYBBLE_IMITATION,
     // gb turns the IMU reactions off (pushed → wkF/bkF, knocked → knock); a bare g would toggle.
     // No z: it toggles random mind, which is off by default.
     initCmds: [{ token: "g", params: ["b"], label: "gb" }],
@@ -61,7 +82,7 @@ export const ROBOT_PROFILES = {
     gaitSigns: [1, 1, 1, 1], // flip one to -1 if that leg swings the wrong way (unverified on hardware)
     modes: ["upper", "finger"], // Upper Body = OpenCat-Imitation; no Elbow & Knee, no Body Follow
     standCmd: { token: "k", params: ["up"], label: "kup" }, // standing pose (Instinct*.h `up`)
-    imitation: { headTiltOffset: -45, backShoulder: -45, backKneeBase: -30, backKneeSpineDiv: 2 }, // control.py, Nybble
+    imitation: NYBBLE_IMITATION,
     initCmds: [], // g, G and z are toggles on this firmware: send nothing
   },
 };
@@ -220,4 +241,33 @@ export function imitationValues(profile, a) {
     c.backKneeBase - a.spine / c.backKneeSpineDiv, // 14 kBR
     c.backKneeBase + a.spine / c.backKneeSpineDiv, // 15 kBL
   ];
+}
+
+/** control.py: an angle only takes a new value when it moved by more than `deg`. */
+export function deadbandUpdate(prev, next, deg) {
+  return Math.abs(next - prev) > deg ? next : prev;
+}
+
+/** control.py control_loop: send only when the angle vector moved by an L2 norm over `min`. */
+export function changedEnough(prev, next, min) {
+  if (!prev) return true;
+  let s = 0;
+  for (let i = 0; i < next.length; i++) s += (next[i] - prev[i]) ** 2;
+  return Math.sqrt(s) > min;
+}
+
+// MediaPipe / BlazePose pose landmarks: index of the same point on the other side (nose stays).
+const POSE_MIRROR = [0, 4, 5, 6, 1, 2, 3, 8, 7, 10, 9, 12, 11, 14, 13, 16, 15, 18, 17,
+  20, 19, 22, 21, 24, 23, 26, 25, 28, 27, 30, 29, 32, 31];
+
+/**
+ * imitation.py flips the frame (cv2.flip(frame, 1)) before pose detection. Same result on
+ * unflipped landmarks: mirror x, and the point labelled left is the one detected as right.
+ * The label swap is inferred from how a model labels a flipped front view; check on hardware.
+ */
+export function flipLikeOriginal(pts) {
+  return POSE_MIRROR.map((j) => {
+    const p = pts[j];
+    return p ? { x: -p.x, y: p.y, z: p.z, vis: p.vis } : p;
+  });
 }

@@ -16,6 +16,9 @@ import {
   imitationValues,
   fallbackMode,
   TRACK_MODES,
+  deadbandUpdate,
+  changedEnough,
+  flipLikeOriginal,
 } from "../app/robot-profiles.js";
 
 const Q = ROBOT_PROFILES.quaddle;
@@ -260,4 +263,54 @@ test("Stand sends the firmware's up skill", () => {
   for (const p of Object.values(ROBOT_PROFILES)) {
     assert.equal(encodeCommand(p.standCmd.token, p.standCmd.params), "kup", p.id);
   }
+});
+
+// ——— Upper Body: the rest of OpenCat-Imitation (control.py, imitation.py) ———
+const PREPARE_NYBBLE = [ // control.py:61-68
+  -5, 0, 0, 1,
+  0, 0, 0,
+  -30, -80, -45, 0, -3, -3, 3, 3, 60, 60, -60, -60, -45, -45, 45, 45, 8, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 30, 30, -30, -30, 30, 30, -30, -30, 8, 0, 0, 0,
+  10, -20, 75, 0, -5, -5, 20, 20, 30, 30, -90, -90, 60, 60, -35, -35, 8, 0, 0, 0,
+  10, -20, 80, 0, -5, -5, 20, 20, 42, 42, -90, -90, 78, 78, -35, -35, 8, 0, 0, 0,
+  0, -54, 100, 0, -5, -5, 20, 20, -47, -47, -45, -45, 78, 78, -30, -30, 8, 0, 0, 0,
+];
+
+test("Upper Body prepare skill goes out as the original's K bytes", () => {
+  for (const p of [NQ, NC]) {
+    const cmd = encodeCommand("K", p.imitation.prepare);
+    const bytes = JSON.parse(cmd.slice("bytes:".length));
+    assert.equal(bytes[0], "K".charCodeAt(0));
+    assert.equal(bytes[bytes.length - 1], 126);
+    assert.deepEqual(bytes.slice(1, -1).map((b) => (b > 127 ? b - 256 : b)), PREPARE_NYBBLE, p.id);
+  }
+});
+
+test("Upper Body seed reproduces prepare's last frame on the profile joints", () => {
+  const last = PREPARE_NYBBLE.slice(-20, -4); // 16 joints of frame 5
+  for (const p of [NQ, NC]) {
+    assert.deepEqual(imitationValues(p, p.imitation.seed), p.jointIds.map((id) => last[id]), p.id);
+  }
+});
+
+test("deadbandUpdate keeps the old angle for changes of 2° or less", () => {
+  assert.equal(deadbandUpdate(10, 12, 2), 10);
+  assert.equal(deadbandUpdate(10, 8, 2), 10);
+  assert.equal(deadbandUpdate(10, 12.5, 2), 12.5);
+});
+
+test("changedEnough is the L2 norm of the change over the threshold", () => {
+  assert.equal(changedEnough(null, [0, 0], 3), true);
+  assert.equal(changedEnough([0, 0], [2, 2], 3), false); // 2.83
+  assert.equal(changedEnough([0, 0], [3, 1], 3), true); // 3.16
+});
+
+test("flipLikeOriginal mirrors x and swaps left/right labels, nose stays", () => {
+  const pts = Array.from({ length: 33 }, (_, i) => ({ x: i, y: 100 + i, z: 200 + i, vis: 1 }));
+  const f = flipLikeOriginal(pts);
+  assert.deepEqual(f[0], { x: -0, y: 100, z: 200, vis: 1 });
+  assert.deepEqual(f[11], { x: -12, y: 112, z: 212, vis: 1 }); // left shoulder ← right shoulder
+  assert.deepEqual(f[12], { x: -11, y: 111, z: 211, vis: 1 });
+  assert.deepEqual(f[2], { x: -5, y: 105, z: 205, vis: 1 }); // left eye ← right eye
+  assert.equal(f.length, 33);
 });
