@@ -1423,9 +1423,9 @@
       <section class="camera-pane" id="cameraPane">
         <div class="setup">
           <div class="panel">
-            <h2 data-i18n="appTitle">Camera · Elbow &amp; Knee Tracking</h2>
+            <h2 data-i18n="appTitle">Control a Petoi robot with your hands and body</h2>
             <p data-i18n="setupDesc">
-              After camera access, track left/right elbows and knees on the left. Connect a Petoi robot on the right (Web Serial, 115200).
+              Open the camera, then pick a mode on the dial at the top left. Finger Tracking, the default, moves the robot's legs with your fingers. Connect the robot by Bluetooth (recommended), USB or Wi-Fi.
             </p>
             <div class="controls">
               <button type="button" class="btn-start" id="btnStart" data-i18n="openCamera" disabled>Open Camera</button>
@@ -1435,8 +1435,8 @@
             <p id="loadStatus">Loading MediaPipe model…</p>
             <p id="err" class="error" role="alert"></p>
             <p class="hint" data-i18n-html="setupHint">
-              Requires HTTPS or <code>localhost</code>. Use a Chromium browser for serial.
-              Example: <code>python3 -m http.server 8765</code>
+              Use Chrome (or another Chromium browser) for Bluetooth and USB. The page needs HTTPS or <code>localhost</code>,
+              for example <code>python3 -m http.server 8765</code>.
             </p>
             <p class="legend">
               <i class="dot-pose"></i><span data-i18n="legendSkeleton">Skeleton</span>
