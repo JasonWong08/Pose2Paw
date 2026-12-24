@@ -1,6 +1,6 @@
 # Pose2Paw: Control a Robot Dog With Your Body, Fingers or Face (Physical AI Demo)
 
-**Webcam pose control for Quaddle, an open-source robot dog built on [OpenCat](https://github.com/PetoiCamp/OpenCat), running in your browser.** Your elbows and knees (or two fingers on each hand) drive the robot's four leg joints in real time, so you can make it walk, trot, bound and race. Connect by USB, Bluetooth or Wi-Fi. No robot code, no controller, no cloud: the computer vision runs on your own computer.
+**Webcam pose control for Quaddle, an open-source robot dog, and [Nybble Q](https://www.petoi.com/products/petoi-nybble-q-robot-cat?utm_source=github&utm_medium=readme&utm_campaign=camwalkinggame), a robot cat, both built on [OpenCat](https://github.com/PetoiCamp/OpenCat), running in your browser.** On Quaddle, your elbows and knees (or two fingers on each hand) drive the four leg joints in real time, so you can make it walk, trot, bound and race. On Nybble Q (experimental), your fingers drive its legs, its head follows yours, and your left thumb swings its tail. Connect by USB, Bluetooth or Wi-Fi. No robot code, no controller, no cloud: the computer vision runs on your own computer.
 
 A hands-on physical AI demo for classrooms, makerspaces and exhibitions, by [Petoi](https://www.petoi.com/?utm_source=github&utm_medium=readme&utm_campaign=camwalkinggame).
 
@@ -15,9 +15,18 @@ A hands-on physical AI demo for classrooms, makerspaces and exhibitions, by [Pet
 | [Quaddle's First Field Test: Robot Dog Learning from Kids](https://youtu.be/JRcUbzh_atc?t=6) | Kids at the Silicon Valley Robotics Fair make Quaddle copy their moves, no instructions needed. |
 | [Finger-Controlled Mini Robot Dog at Maker Faire Bay Area](https://youtube.com/shorts/2mOocKeKqsA?t=9) | A kid learns "magic fingers" at a crowded booth. |
 
-## Four ways to control the robot
+## Ways to control the robot
 
-### 1. Elbow & Knee Tracking (full body)
+| Mode | Quaddle | Nybble Q |
+|---|---|---|
+| Elbow & Knee Tracking | ✓ | — |
+| Finger Tracking | ✓ legs | ✓ legs, head and tail |
+| Body Follow | ✓ | — |
+| Upper Body Tracking | — | hidden for now |
+
+The mode buttons for modes the selected robot doesn't support are greyed out.
+
+### 1. Elbow & Knee Tracking (full body, Quaddle)
 
 Stand in front of the webcam. Your left and right elbows and knees map to the robot's four leg joints. The app reads each limb's 3D angle from the side (sagittal pitch), not its flat angle on the camera image. Moving your limbs in the right rhythm makes the robot walk, which turns gait coordination into something you feel, not a formula.
 
@@ -41,11 +50,24 @@ Porting notes. These follow `control.py`: 3D landmarks, confidence 0.5, a 2° de
 
 Built for crowded events, where several people in view confuse full-body tracking. Hold both hands up: index fingers drive the front legs, middle fingers the back legs, and each hand controls its own side. With the right timing and amplitude, Quaddle can walk, trot or bound.
 
-On **Nybble Q**, the robot's head also follows yours: turn your head left or right and it pans, look up or down and it tilts, and tilting your head toward a shoulder turns its head that way a little (it has no motor to copy the tilt itself). Sticking your left thumb out or tucking it in swings its tail; your thumb at READY counts as centred (`fingerTail`). The app finds your nose and ears with the pose model while your hands drive the legs. To pair, face the camera as well as raising both hands; the app draws a line between your ears and a ring on your nose once it has found your head. Your head position at READY counts as level. The head moves like your reflection; the strength and direction are first guesses (`fingerHead` in `app/robot-profiles.js`).
+On **Nybble Q**, Finger Tracking drives the whole cat:
+
+| You move | Nybble Q moves |
+|---|---|
+| Left index finger | left front leg |
+| Right index finger | right front leg |
+| Left middle finger | left back leg |
+| Right middle finger | right back leg |
+| Your head, turning left or right | its head, turning |
+| Your head, looking up or down | its head, nodding |
+| Your head, tilting toward a shoulder | its head, turning a little that way (it has no motor to copy the tilt itself) |
+| Left thumb, out or tucked in | its tail, swinging |
+
+To pair, face the camera and raise both hands with index and middle fingers pointing up. The app draws a line between your ears and a ring on your nose once it has found your head, and highlights your left thumb in orange. Your head and thumb positions at READY count as level and centred. Once you're controlling, the legs only need your hands: if your face or thumb is lost, the head or tail holds its last position. The head moves like your reflection. Strengths and directions are first guesses, set in `fingerHead` and `fingerTail` in `app/robot-profiles.js`.
 
 [![Two hands make V signs in front of a webcam: index fingers move Quaddle's front legs and middle fingers its back legs; then visitors at an event steer Quaddle along a cardboard box track](media/finger-tracking.gif)](https://youtu.be/kbk8TnLfSDU)
 
-### 4. Body Follow
+### 4. Body Follow (Quaddle)
 
 The robot reacts to where you are: its eyes follow you, it leans toward you, and with **Step** turned on it walks toward you as you approach and backs away as you retreat. Needs current robot firmware; the in-app Help has a pre-demo check.
 
@@ -83,13 +105,16 @@ If Safari shows *HTTPS-Only* / `WebKitErrorDomain:305`, switch to Chrome, or tur
 
 | Method | How | Notes |
 |---|---|---|
-| USB (most reliable) | Plug a USB cable into the port on the back of Quaddle, then click **Connect** in the Serial Monitor (Web Serial, 115200) and pick the robot when Chrome asks for permission | Also used for setup: query the robot's IP, send Wi-Fi credentials, send manual commands. |
-| Bluetooth | **Bluetooth** button; Chrome finds a nearby Petoi robot and asks for permission, no system pairing needed | Faster than Wi-Fi for live control. Disconnect it before switching to Wi-Fi. |
+| USB (most reliable) | Plug a USB cable into the robot's USB port, then click **Connect** in the Serial Monitor (Web Serial, 115200) and pick the robot when Chrome asks for permission | Also used for setup: query the robot's IP, send Wi-Fi credentials, send manual commands. |
+| Bluetooth | **Bluetooth** button; Chrome finds a nearby Petoi robot and asks for permission, no system pairing needed | Faster than Wi-Fi for live control. Disconnect it before switching to Wi-Fi. A robot takes one Bluetooth connection at a time, so disconnect any other tab first. |
 | Wi-Fi | First time: plug in USB and use **Connect WiFi** to send your network name and password (or **Query IP** if it's already on Wi-Fi). After that: **Connect IP**, no cable needed | Pose control over WebSocket. Previously used IPs reconnect automatically. |
+
+After connecting, check the **Robot** menu. On USB and Bluetooth the app asks the robot which model it is; if it can't tell, it keeps the menu's choice, so pick **Nybble Q** there yourself.
 
 ## Troubleshooting
 
 - **Finger Tracking won't get ready or stops responding:** cover the camera with your finger for about 2 seconds. Losing the hands restarts the ready step; then hold both hands up again.
+- **Nybble Q's head or tail moves the wrong way, or too little:** flip `panSign`, `tiltSign` or `tailSign`, or change the gains, in `app/robot-profiles.js`, then reload the page.
 - **Robot heads for the edge:** give it more room, or run it inside a long rectangular box. With **Step** on in Body Follow, put a barrier at the table edge first.
 
 ## Two players, two robots
@@ -138,6 +163,8 @@ Physical AI is AI that perceives the real world and acts in it through a body. H
   gaitSigns: [1, 1, 1, 1],       // ±1 per gaitJoints entry; -1 reverses that leg's swing
   modes: ["elbow", "upper", "finger", "eye"], // allowed tracking modes (TRACK_MODES); others are greyed out
   imitation: { headTiltOffset, backShoulder, backKneeBase, backKneeSpineDiv } | null,
+  fingerHead: { panGain, rollGain, tiltGain, panSign, tiltSign, visMin }, // optional: Finger mode head follow (joints 0, 1)
+  fingerTail: { joint, gain, range, deadzone, tailSign },                // optional: Finger mode left thumb → tail
   initCmds: [{ token, params, label }], // sent after connect
 }
 ```
@@ -153,7 +180,7 @@ In Finger mode and in Elbow & Knee mode, each of the 4 `gaitJoints` swings ±25�
 
 **Do I need to write code?** No. Open the page, connect the robot and move.
 
-**Which robots does it work with?** [Quaddle](https://www.petoi.com/pages/quaddle-educational-robot-kit?utm_source=github&utm_medium=readme&utm_campaign=camwalkinggame). The mapping is written for Quaddle's four leg joints, one per elbow and knee. **Nybble Q (experimental)** also works: in Finger mode index fingers move the front legs, middle fingers the back legs, and its head follows yours. (An Upper Body mode ported from [OpenCat-Imitation](https://github.com/PetoiCamp/OpenCat-Imitation) is built but hidden.) Elbow & Knee and Body Follow are Quaddle-only. **Classic Nybble on the NyBoard (experimental)** works the same way, over USB or the NyBoard Bluetooth dongle. Bittle isn't supported yet, and we'd welcome a pull request that adds it (see "Adding a robot"). A good starting point is our earlier [OpenCat Imitation demo](https://docs.petoi.com/applications/opencat-imitation-tutorial), which had Nybble imitate human body movements ([code](https://github.com/PetoiCamp/OpenCat-Imitation)).
+**Which robots does it work with?** [Quaddle](https://www.petoi.com/pages/quaddle-educational-robot-kit?utm_source=github&utm_medium=readme&utm_campaign=camwalkinggame). The mapping is written for Quaddle's four leg joints, one per elbow and knee. **[Nybble Q](https://www.petoi.com/products/petoi-nybble-q-robot-cat?utm_source=github&utm_medium=readme&utm_campaign=camwalkinggame) (experimental)** also works, in Finger mode: index fingers move the front legs, middle fingers the back legs, its head follows yours and your left thumb swings its tail. (An Upper Body mode ported from [OpenCat-Imitation](https://github.com/PetoiCamp/OpenCat-Imitation) is built but hidden.) Elbow & Knee and Body Follow are Quaddle-only. **Classic Nybble on the NyBoard (experimental)** gets the Finger mode legs (not the head or tail yet), over USB or the NyBoard Bluetooth dongle. Bittle isn't supported yet, and we'd welcome a pull request that adds it (see "Adding a robot"). A good starting point is our earlier [OpenCat Imitation demo](https://docs.petoi.com/applications/opencat-imitation-tutorial), which had Nybble imitate human body movements ([code](https://github.com/PetoiCamp/OpenCat-Imitation)).
 
 **Which browsers work?** Chrome (it uses Web Serial and Web Bluetooth). We haven't tested other browsers.
 
