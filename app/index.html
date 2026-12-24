@@ -1668,6 +1668,8 @@
           "<tr><td><b>Extend…</b></td><td>Fully extend arms and legs; raise elbows above the shoulders</td></tr>" +
           "<tr><td><b>Get Ready 3→2→1</b></td><td>Keep the stretch (elbows above shoulders)</td></tr>" +
           "<tr><td><b>READY!</b></td><td>Control starts; you may lower your arms</td></tr>" +
+          "<tr><td><b>Upper Body (Nybble)</b></td><td>Head, shoulders and hips in frame (no knees); <b>Head not found!</b> means face the camera; raise both elbows above shoulders; no calibration</td></tr>" +
+          "<tr><td><b>🧍 Stand</b></td><td>The robot stands; do the steps above again to resume control</td></tr>" +
           "</tbody></table>" +
           "<ul>" +
           "<li>If you drop your arms during countdown, preparation restarts.</li>" +
@@ -1787,6 +1789,9 @@
         readyFlash: "Start moving",
         "readyFlash-finger": "Start moving your fingers!\nIndex → front legs · Middle → back legs",
         "readyFlash-body": "Start moving your arms and legs!",
+        raiseArmsPromptUpper: "Raise both elbows above your shoulders",
+        poseIllegalUpper: "Head not found!\nFace the camera; keep your head, shoulders and hips in frame",
+        "readyFlash-upper": "Start moving your head, arms and upper body!",
         waitReady: "Waiting for ready",
         waitAllReady: "Waiting for everyone",
         poseIllegal: "Invalid pose!\nStand or sit — keep both elbows and knees fully in frame",
@@ -1879,6 +1884,8 @@
           "<tr><td><b>舒展…</b></td><td>使双臂和双腿充分舒展，双肘抬过肩</td></tr>" +
           "<tr><td><b>Get Ready 3→2→1</b></td><td>保持舒展（双肘过肩）</td></tr>" +
           "<tr><td><b>READY!</b></td><td>开始控制，可放下手臂</td></tr>" +
+          "<tr><td><b>上半身（Nybble）</b></td><td>头部、双肩和臀部入镜（无需膝盖）；出现<b>未识别头部！</b>时请面向摄像头；双肘抬过肩；无需标定</td></tr>" +
+          "<tr><td><b>🧍 站立</b></td><td>机器人站立；重新完成以上步骤即可恢复控制</td></tr>" +
           "</tbody></table>" +
           "<ul>" +
           "<li>倒计时中放下双臂，准备流程会重来。</li>" +
@@ -1993,6 +2000,9 @@
         readyFlash: "Start moving",
         "readyFlash-finger": "Start moving your fingers!\nIndex → front legs · Middle → back legs",
         "readyFlash-body": "Start moving your arms and legs!",
+        raiseArmsPromptUpper: "双肘抬过肩",
+        poseIllegalUpper: "未识别头部！\n请面向摄像头，让头部、双肩和臀部完整入镜",
+        "readyFlash-upper": "开始转头、动手臂和上身！",
         waitReady: "等待就绪",
         waitAllReady: "等待所有人就绪",
         poseIllegal: "姿态无效！\n请站立或坐下，使双肘和双膝完整入镜",
@@ -2237,6 +2247,8 @@
 
     const POSE = {
       NOSE: 0,
+      LEFT_EYE: 2,
+      RIGHT_EYE: 5,
       LEFT_SHOULDER: 11,
       RIGHT_SHOULDER: 12,
       LEFT_ELBOW: 13,
@@ -2524,6 +2536,28 @@
       }
       return robots;
     }
+
+    /** Upper Body: head (nose + both eyes), shoulders and hips in frame and upright. Knees not needed. */
+    function isLegalUpperBody(pts) {
+      if (!pts) return false;
+      const need = [POSE.NOSE, POSE.LEFT_EYE, POSE.RIGHT_EYE,
+        POSE.LEFT_SHOULDER, POSE.RIGHT_SHOULDER, POSE.LEFT_HIP, POSE.RIGHT_HIP];
+      if (need.some((i) => !pts[i] || pts[i].vis < VIS_MIN)) return false;
+      const ls = pts[POSE.LEFT_SHOULDER], rs = pts[POSE.RIGHT_SHOULDER];
+      const lh = pts[POSE.LEFT_HIP], rh = pts[POSE.RIGHT_HIP];
+      const shoulderW = Math.hypot(ls.x - rs.x, ls.y - rs.y);
+      if (shoulderW < 12) return false;
+      const torsoDx = (ls.x + rs.x) / 2 - (lh.x + rh.x) / 2;
+      const torsoDy = (lh.y + rh.y) / 2 - (ls.y + rs.y) / 2; // >0 when hips below shoulders
+      if (torsoDy < shoulderW * 0.22) return false; // not upright enough (as isLegalSitOrStand)
+      return Math.abs(Math.atan2(torsoDx, torsoDy)) <= (55 * Math.PI) / 180;
+    }
+
+    /** Landmarks Upper Body uses (OpenCat-Imitation); drawn instead of the full skeleton. */
+    const UPPER_BODY_POINTS = [
+      POSE.NOSE, POSE.LEFT_SHOULDER, POSE.RIGHT_SHOULDER, POSE.LEFT_ELBOW, POSE.RIGHT_ELBOW,
+      POSE.LEFT_WRIST, POSE.RIGHT_WRIST, POSE.LEFT_HIP, POSE.RIGHT_HIP,
+    ];
 
     /** True for upright sit/stand; false for lying, upside-down, or incomplete torso. */
     function isLegalSitOrStand(pts) {
@@ -5663,6 +5697,24 @@
       if (label) drawUnmirroredText(pt.x, pt.y, label, "#fff", -(radius + 6));
     }
 
+    /** Upper Body: neck line, and a ring around the head once nose and both eyes are found. */
+    function drawUpperBodyHead(pts) {
+      const n = pts[POSE.NOSE], le = pts[POSE.LEFT_EYE], re = pts[POSE.RIGHT_EYE];
+      const ls = pts[POSE.LEFT_SHOULDER], rs = pts[POSE.RIGHT_SHOULDER];
+      if (n && ls && rs) {
+        const neck = { x: (ls.x + rs.x) / 2, y: (ls.y + rs.y) / 2, vis: Math.min(ls.vis, rs.vis) };
+        drawSegment(n, neck, LINE.skeleton, LINE_W.skeleton);
+      }
+      if (!n || !le || !re || n.vis < VIS_MIN || le.vis < VIS_MIN || re.vis < VIS_MIN) return;
+      const cx = (n.x + le.x + re.x) / 3, cy = (n.y + le.y + re.y) / 3;
+      const r = Math.max(18, Math.hypot(le.x - re.x, le.y - re.y) * 1.6);
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.strokeStyle = LINE.skeleton;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    }
+
     function drawSegment(a, b, color, width) {
       if (a.vis < VIS_MIN || b.vis < VIS_MIN) return;
       ctx.beginPath();
@@ -5979,6 +6031,9 @@
       let kneeCount = 0;
       const lines = [];
       const now = performance.now();
+      const upper = trackMode === "upper"; // Upper Body: head must be found, no knees
+      const isLegalPose = upper ? isLegalUpperBody : isLegalSitOrStand;
+      const illegalKey = upper ? "poseIllegalUpper" : "poseIllegal";
 
       const posePtsList = poses.map((lm, i) => {
         const pts = lm.map(landmarkToClient);
@@ -6014,7 +6069,7 @@
       const visiblePeople = people.filter((p) => p.pts);
       // Truly empty: no live or ghost tracks
       if (!people.length) {
-        showReadyPrompts([], { emptyFramePrompt: t("poseIllegal") });
+        showReadyPrompts([], { emptyFramePrompt: t(illegalKey) });
         showBodyIpLabels([]);
         coordTextEl.textContent = t("noBody");
         for (const q of cmdQueues.values()) holdCmdQueue(q);
@@ -6039,7 +6094,10 @@
         if (asg && asg.isController) {
           updateReadyGateState(st.readyGate, person.pts, now, {
             label: "P" + person.trackId,
-            readyFlashText: () => t("readyFlash-body"),
+            isLegal: isLegalPose,
+            illegalText: () => t(illegalKey),
+            armedText: upper ? () => t("raiseArmsPromptUpper") : undefined,
+            readyFlashText: () => t(upper ? "readyFlash-upper" : "readyFlash-body"),
             onHardReset: () => {
               resetPlayerCalibration(st);
               holdPlayerCommands(asg);
@@ -6047,7 +6105,7 @@
             },
           });
         } else {
-          st.readyGate.legal = isLegalSitOrStand(person.pts);
+          st.readyGate.legal = isLegalPose(person.pts);
           st.readyGate.prompt = "";
         }
       }
@@ -6076,24 +6134,34 @@
 
         const legal = isController
           ? st.readyGate.legal
-          : isLegalSitOrStand(pts);
+          : isLegalPose(pts);
         // Illegal pose / 5s grace before reset: do not send joint commands
         if (isController && !legal) {
           holdPlayerCommands(asg);
         }
         const center = navelCenter(pts);
 
-        for (const [i, j] of POSE_CONNECTIONS) {
-          drawSegment(pts[i], pts[j], LINE.skeleton, LINE_W.skeleton);
-        }
+        if (upper) {
+          for (const [i, j] of POSE_CONNECTIONS) {
+            if (UPPER_BODY_POINTS.includes(i) && UPPER_BODY_POINTS.includes(j)) {
+              drawSegment(pts[i], pts[j], LINE.skeleton, LINE_W.skeleton);
+            }
+          }
+          for (const idx of UPPER_BODY_POINTS) drawJoint(pts[idx], LINE.skeleton, 7);
+          drawUpperBodyHead(pts);
+        } else {
+          for (const [i, j] of POSE_CONNECTIONS) {
+            drawSegment(pts[i], pts[j], LINE.skeleton, LINE_W.skeleton);
+          }
 
-        for (const idx of [
-          POSE.LEFT_SHOULDER, POSE.RIGHT_SHOULDER,
-          POSE.LEFT_WRIST, POSE.RIGHT_WRIST,
-          POSE.LEFT_HIP, POSE.RIGHT_HIP,
-          POSE.LEFT_ANKLE, POSE.RIGHT_ANKLE,
-        ]) {
-          drawJoint(pts[idx], LINE.skeleton, 7);
+          for (const idx of [
+            POSE.LEFT_SHOULDER, POSE.RIGHT_SHOULDER,
+            POSE.LEFT_WRIST, POSE.RIGHT_WRIST,
+            POSE.LEFT_HIP, POSE.RIGHT_HIP,
+            POSE.LEFT_ANKLE, POSE.RIGHT_ANKLE,
+          ]) {
+            drawJoint(pts[idx], LINE.skeleton, 7);
+          }
         }
 
         const ls = pts[POSE.LEFT_SHOULDER];
@@ -6109,11 +6177,11 @@
 
         if (le.vis >= VIS_MIN) elbowCount++;
         if (re.vis >= VIS_MIN) elbowCount++;
-        if (lk.vis >= VIS_MIN) kneeCount++;
-        if (rk.vis >= VIS_MIN) kneeCount++;
+        if (!upper && lk.vis >= VIS_MIN) kneeCount++;
+        if (!upper && rk.vis >= VIS_MIN) kneeCount++;
 
         if (center && legal) {
-          drawTorsoPitchAxis(pts, center);
+          if (!upper) drawTorsoPitchAxis(pts, center);
           const down2d = torsoDown2D(pts);
 
           const targets = [
@@ -6166,7 +6234,7 @@
               !!st.readyGate.legal &&
               st.readyGate.illegalSince == null;
             const statusHint = !st.readyGate.legal
-              ? t("poseIllegal").split("\n")[0] + " · hold"
+              ? t(illegalKey).split("\n")[0] + " · hold"
               : t("waitReady") +
                 " · " +
                 (st.readyGate.prompt || st.readyGate.phase);
@@ -6211,7 +6279,7 @@
               `  ready: ${st.readyGate.phase}` +
                 (st.readyGate.prompt ? ` — ${st.readyGate.prompt}` : "")
             );
-            lines.push(
+            if (!upper) lines.push(
               `  map: stretch calib pitch°[min..max] → a[b+${ANGLE_RANGE}..b-${ANGLE_RANGE}]` +
                 (st.calibLocked ? " (locked)" : " (pending)")
             );
@@ -6220,7 +6288,7 @@
           for (let ti = 0; ti < targets.length; ti++) {
             const tg = targets[ti];
             const pitch = pitches[ti];
-            drawLimbPitch(tg.proximal, tg.joint, pitch, tg.tag, down2d);
+            if (!upper) drawLimbPitch(tg.proximal, tg.joint, pitch, tg.tag, down2d);
             if (isController && st.trackers) {
               const tr = st.trackers[ti];
               let extra = fmtPitch(pitch);
@@ -6251,12 +6319,12 @@
         } else {
           lines.push(`P#${person.trackId}`);
           if (!legal) {
-            lines.push("  " + t("poseIllegal").replace(/\n/g, " · "));
+            lines.push("  " + t(illegalKey).replace(/\n/g, " · "));
             if (isController) {
               lines.push("  send: held (illegal pose)");
               if (pi === 0 || (asg && asg.column === 0)) {
                 statControlEl.textContent =
-                  t("poseIllegal").split("\n")[0] + " · hold";
+                  t(illegalKey).split("\n")[0] + " · hold";
               }
             }
           } else {
@@ -6266,8 +6334,10 @@
 
         drawJoint(le, LINE.drop, 12);
         drawJoint(re, LINE.drop, 12);
-        drawJoint(lk, LINE.drop, 12);
-        drawJoint(rk, LINE.drop, 12);
+        if (!upper) {
+          drawJoint(lk, LINE.drop, 12);
+          drawJoint(rk, LINE.drop, 12);
+        }
       }
 
       showReadyPrompts(controlLayout.assignments, { now });
