@@ -72,7 +72,7 @@ test("encodeCommand: lowercase stays ASCII", () => {
 
 test("profileIdFromReply reads the ? reply", () => {
   assert.equal(profileIdFromReply("Quaddle\r\nS3_261212\r\n"), "quaddle");
-  assert.equal(profileIdFromReply("Nybble\nN_260806\n"), null);
+  assert.equal(profileIdFromReply("Bittle\nB_260806\n"), null); // no Bittle profile yet
   assert.equal(profileIdFromReply(""), null);
 });
 
@@ -198,4 +198,37 @@ test("splitIFrame leaves short frames and text commands alone", () => {
   assert.deepEqual(splitIFrame(quaddle, 20), [quaddle]);
   const text = new TextEncoder().encode("gb\n");
   assert.deepEqual(splitIFrame(text, 20), [text]);
+});
+
+const NC = ROBOT_PROFILES.nybble;
+
+test("Nybble pose A round-trips through encodeCommand as the firmware reads it", () => {
+  const n = neckAngles(A.ls, A.rs, A.nose);
+  const ang = {
+    neckH: n.neckH,
+    neckV: n.neckV,
+    shoulderL: shoulderAngle(A.ls, A.lh, A.le),
+    shoulderR: shoulderAngle(A.rs, A.rh, A.re),
+    elbowL: elbowAngle(A.ls, A.le, A.lw),
+    elbowR: elbowAngle(A.rs, A.re, A.rw),
+    spine: spineAngle(A.ls, A.rs, A.lh, A.rh),
+  };
+  const values = clampToProfile(NC, imitationValues(NC, ang));
+  // Knees 105 fit classic Nybble's -60..120 (Nybble Q clamps them to 80).
+  assert.deepEqual(decodeI(encodeCommand("I", jointPairs(NC, values))),
+    [0, 0, 1, -75, 8, 60, 9, 60, 10, -45, 11, -45, 12, 105, 13, 105, 14, -30, 15, -30]);
+});
+
+test("Nybble clamps to its own firmware limits", () => {
+  assert.deepEqual(clampToProfile(NC, [0, 90, -200, -200, 200, 200, 200, 200, -200, -200]),
+    [0, 45, -100, -100, 100, 100, 120, 120, -120, -120]);
+});
+
+test("Nybble finger deltas move the front legs from balance; the rest hold", () => {
+  assert.deepEqual(gaitValues(NC, [10, -10, 5, -5]), [0, 0, 40, 20, -30, -30, 25, 35, -30, -30]);
+});
+
+test("profileIdFromReply tells Nybble from Nybble Q", () => {
+  assert.equal(profileIdFromReply("noise\r\nNybble\r\nN_260806\r\n"), "nybble");
+  assert.equal(profileIdFromReply("Nybble Q\r\n"), "nybbleQ");
 });

@@ -38,6 +38,23 @@ export const ROBOT_PROFILES = {
     initCmds: [{ token: "g", params: ["b"], label: "gb" }],
     bodyFollow: false,
   },
+  nybble: {
+    id: "nybble",
+    label: "Nybble",
+    models: ["Nybble"],
+    // OpenCat-Quadruped-Robot (NyBoard), NYBBLE build. Same joints and balance as Nybble Q.
+    jointIds: [0, 1, 8, 9, 10, 11, 12, 13, 14, 15],
+    neutral: [0, 0, 30, 30, -30, -30, 30, 30, -30, -30], // balance, InstinctNybble.h
+    limits: [ // angleLimit[], src/OpenCat.h Nybble branch
+      [-120, 120], [-80, 45], [-100, 80], [-100, 80], [-80, 100],
+      [-80, 100], [-60, 120], [-60, 120], [-120, 60], [-120, 60],
+    ],
+    gaitJoints: [8, 9, 13, 12], // finger: index → shoulders, middle → front knees (signs unverified)
+    poseMapping: "imitation",
+    imitation: { headTiltOffset: -45, backShoulder: -45, backKneeBase: -30, backKneeSpineDiv: 2 }, // control.py, Nybble
+    initCmds: [], // g, G and z are toggles on this firmware: send nothing
+    bodyFollow: false,
+  },
 };
 
 /** Clamp to the profile's limits and to ±125 (inside int8 for binary `I`), then round. */
