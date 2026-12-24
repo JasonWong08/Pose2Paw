@@ -67,7 +67,6 @@ Each hand drives the legs on its own side. Bend and straighten your fingers in r
 
 - Hands alone are enough to start; the head follows once the app sees it, with steadier, slower smoothing than Finger Tracking.
 - The thumb, tail, 🧍 Stand, 🪞 Mirror and 🙂 Head & tail work as in Finger Tracking.
-- The lift poses were checked on Nybble Q and Bittle X; classic Nybble and Bittle lift poses are untested.
 
 ### 3. Elbow & Knee Tracking (full body, Quaddle)
 
@@ -192,7 +191,7 @@ In Elbow & Knee mode, each of the 4 `gaitJoints` swings ±25° around its `neutr
 
 **Do I need to write code?** No. Open the page, connect the robot and move.
 
-**Which robots does it work with?** [Quaddle](https://www.petoi.com/pages/quaddle-educational-robot-kit?utm_source=github&utm_medium=readme&utm_campaign=pose2paw) gets every mode; Elbow & Knee and Body Follow are written for its four leg joints, one per elbow and knee. The other robots get Finger Tracking and Finger Step: **[Nybble Q](https://www.petoi.com/products/petoi-nybble-q-robot-cat?utm_source=github&utm_medium=readme&utm_campaign=pose2paw)** (legs, head and tail), **classic Nybble** on the NyBoard (legs and head, no tail; USB or the PetoiBLE dongle), **Bittle** and **Bittle X** (legs and left/right head turning) and **Bittle X+Arm** (legs only). The Finger Step lift poses have been checked on Nybble Q and Bittle X. The Nybble Q profile in `app/robot-profiles.js` is the closest example to copy. (Our earlier [OpenCat Imitation demo](https://docs.petoi.com/applications/opencat-imitation-tutorial), which had Nybble imitate human body movements, is legacy code and no longer maintained.)
+**Which robots does it work with?** [Quaddle](https://www.petoi.com/pages/quaddle-educational-robot-kit?utm_source=github&utm_medium=readme&utm_campaign=pose2paw) gets every mode; Elbow & Knee and Body Follow are written for its four leg joints, one per elbow and knee. The other robots get Finger Tracking and Finger Step: **[Nybble Q](https://www.petoi.com/products/petoi-nybble-q-robot-cat?utm_source=github&utm_medium=readme&utm_campaign=pose2paw)** (legs, head and tail), **classic Nybble** on the NyBoard (legs and head, no tail; USB or the PetoiBLE dongle), **Bittle** and **Bittle X** (legs and left/right head turning) and **Bittle X+Arm** (legs only). The Nybble Q profile in `app/robot-profiles.js` is the closest example to copy. (Our earlier [OpenCat Imitation demo](https://docs.petoi.com/applications/opencat-imitation-tutorial), which had Nybble imitate human body movements, is legacy code and no longer maintained.)
 
 **Which browsers work?** Chrome (it uses Web Serial and Web Bluetooth). We haven't tested other browsers.
 
