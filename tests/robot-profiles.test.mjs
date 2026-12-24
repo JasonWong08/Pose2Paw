@@ -5,6 +5,17 @@ import {
   ROBOT_PROFILES,
   clampToProfile,
   gaitValues,
+  fingerLiftValues,
+  FINGER_BEND_RANGES,
+  FINGER_LIFT_HYSTERESIS,
+  fingerLiftThresholds,
+  fingerLiftDesired,
+  confirmFingerLiftState,
+  stepFingerLift,
+  FINGER_DIRECTION_HYSTERESIS,
+  fingerTiltDeg,
+  fingerLiftDesiredFromDirection,
+  stepFingerDirectionLift,
   jointPairs,
   encodeCommand,
   splitIFrame,
@@ -21,6 +32,7 @@ import {
   flipLikeOriginal,
   sitUpFrames,
   headFollowAngles,
+  applyFingerHead,
   thumbSpreadDeg,
   tailFromThumb,
 } from "../app/robot-profiles.js";
@@ -55,6 +67,20 @@ test("every profile is self-consistent", () => {
     assert.equal(p.gaitSigns.length, 4, `${p.id}: 4 gait signs`);
     for (const s of p.gaitSigns) assert.ok(s === 1 || s === -1, `${p.id}: gait sign ±1`);
     assert.deepEqual(clampToProfile(p, p.neutral), p.neutral, `${p.id}: neutral within limits`);
+    assert.ok(Array.isArray(p.fingerLift) && p.fingerLift.length === 4, `${p.id}: fingerLift for 4 legs`);
+    for (const [leg, targets] of p.fingerLift.entries()) {
+      assert.ok(Object.keys(targets).length > 0, `${p.id}: leg ${leg} has a target`);
+      for (const [idText, target] of Object.entries(targets)) {
+        const id = Number(idText);
+        assert.ok(p.jointIds.includes(id), `${p.id}: fingerLift joint ${id} in jointIds`);
+        assert.ok(Number.isFinite(target), `${p.id}: fingerLift target finite`);
+      }
+    }
+    if (p.fingerHead) {
+      const hc = p.fingerHead;
+      assert.ok(p.jointIds.includes(hc.panJoint), `${p.id}: fingerHead pan joint in jointIds`);
+      if (hc.tiltJoint != null) assert.ok(p.jointIds.includes(hc.tiltJoint), `${p.id}: fingerHead tilt joint in jointIds`);
+    }
   }
 });
 
@@ -83,7 +109,8 @@ test("encodeCommand: lowercase stays ASCII", () => {
 
 test("profileIdFromReply reads the ? reply", () => {
   assert.equal(profileIdFromReply("Quaddle\r\nS3_261212\r\n"), "quaddle");
-  assert.equal(profileIdFromReply("Bittle\nB_260806\n"), null); // no Bittle profile yet
+  assert.equal(profileIdFromReply("Bittle\nB_260806\n"), "bittle");
+  assert.equal(profileIdFromReply("Bittle X\r\nB_261206\r\n"), "bittleX");
   assert.equal(profileIdFromReply(""), null);
 });
 
@@ -244,10 +271,207 @@ test("Nybble finger deltas move the four shoulders from balance; knees and head 
   assert.deepEqual(gaitValues(NC, [10, -10, 5, -5]), [0, 0, 40, 20, -25, -35, 30, 30, -30, -30]);
 });
 
+const BT = ROBOT_PROFILES.bittle;
+const BX = ROBOT_PROFILES.bittleX;
+
 test("Quaddle keeps its modes; the Nybble family has Finger only (Upper Body hidden)", () => {
   assert.deepEqual(Q.modes, ["elbow", "finger", "eye"]);
   assert.deepEqual(NQ.modes, ["finger"]);
   assert.deepEqual(NC.modes, ["finger"]);
+  assert.deepEqual(BT.modes, ["finger"]);
+  assert.deepEqual(BX.modes, ["finger"]);
+});
+
+test("Bittle and Bittle X: pan-only head follow, legs on shoulders 8-11", () => {
+  for (const p of [BT, BX]) {
+    assert.equal(p.fingerHead.panJoint, 0, `${p.id}: pan joint`);
+    assert.equal(p.fingerHead.tiltJoint, null, `${p.id}: no tilt joint`);
+    assert.ok(!p.jointIds.includes(1), `${p.id}: no tilt joint in jointIds`);
+    assert.deepEqual(p.gaitJoints, [8, 9, 10, 11], `${p.id}: gait joints`);
+    assert.equal(p.fingerTail, undefined, `${p.id}: no tail`);
+  }
+  assert.equal(profileIdFromReply("Bittle X+VT\n"), "bittleX");
+  assert.equal(profileIdFromReply("Bittle RN\n"), null);
+});
+
+test("FINGER_BEND_RANGES: four valid per-leg ranges measured from finger-map.mov", () => {
+  assert.equal(FINGER_BEND_RANGES.length, 4);
+  for (const [i, r] of FINGER_BEND_RANGES.entries()) {
+    assert.ok(r.max > r.min, `range ${i}: max > min`);
+  }
+  assert.deepEqual(FINGER_BEND_RANGES.map((r) => [r.min, r.max]), [[15, 63], [6, 73], [14, 75], [22, 72]]);
+});
+
+test("fingerLiftDesired: straight → ground, bent → lifted, middle holds previous", () => {
+  for (const r of FINGER_BEND_RANGES) {
+    const th = fingerLiftThresholds(r);
+    assert.ok(th.landAt < th.liftAt, "land threshold below lift threshold");
+    assert.equal(fingerLiftDesired(r.min, r, 1), 0);
+    assert.equal(fingerLiftDesired(th.landAt, r, 1), 0);
+    assert.equal(fingerLiftDesired(r.max, r, 0), 1);
+    assert.equal(fingerLiftDesired(th.liftAt, r, 0), 1);
+    const mid = (th.landAt + th.liftAt) / 2;
+    assert.equal(fingerLiftDesired(mid, r, 0), 0, "middle holds ground");
+    assert.equal(fingerLiftDesired(mid, r, 1), 1, "middle holds lifted");
+    assert.equal(fingerLiftDesired(null, r, 1), 1, "missing bend holds");
+    assert.equal(fingerLiftDesired(NaN, r, 0), 0, "NaN bend holds");
+  }
+  const LF = FINGER_BEND_RANGES[0];
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(fingerLiftThresholds(LF)).map(([k, v]) => [k, Math.round(v)])),
+    { liftAt: 34, landAt: 32 }
+  );
+});
+
+test("confirmFingerLiftState / stepFingerLift: 3 consecutive frames switch, interruptions reset", () => {
+  const r = FINGER_BEND_RANGES[0];
+  const n = FINGER_LIFT_HYSTERESIS.confirmFrames;
+  // Bent frames lift after n consecutive frames
+  let state = 0, count = 0;
+  for (let k = 1; k <= n; k++) {
+    const out = stepFingerLift(state, count, r.max, r);
+    state = out.state; count = out.count;
+    assert.equal(state, k === n ? 1 : 0, `frame ${k}`);
+  }
+  // Middle band holds lifted
+  for (let k = 0; k < 5; k++) {
+    const out = stepFingerLift(state, count, (r.min + r.max) / 2, r);
+    state = out.state; count = out.count;
+    assert.equal(state, 1);
+    assert.equal(count, 0);
+  }
+  // Straight frames lower after n; interruption with middle resets count
+  count = 0;
+  for (let k = 1; k < n; k++) {
+    const out = stepFingerLift(state, count, r.min, r);
+    state = out.state; count = out.count;
+    assert.equal(state, 1);
+  }
+  const reset = stepFingerLift(state, count, (r.min + r.max) / 2, r);
+  assert.equal(reset.state, 1);
+  assert.equal(reset.count, 0);
+  state = reset.state; count = reset.count;
+  for (let k = 1; k <= n; k++) {
+    const out = stepFingerLift(state, count, r.min, r);
+    state = out.state; count = out.count;
+    assert.equal(state, k === n ? 0 : 1, `lower frame ${k}`);
+  }
+  assert.deepEqual(confirmFingerLiftState(1, 1, 2), { state: 1, count: 0 });
+});
+
+test("fingerTiltDeg: up=0°, horizontal=90°, down=180°; short segment = null", () => {
+  const w = { x: 100, y: 100 };
+  assert.ok(Math.abs(fingerTiltDeg(w, { x: 100, y: 50 }) - 0) < 1e-9);
+  assert.ok(Math.abs(fingerTiltDeg(w, { x: 150, y: 100 }) - 90) < 1e-9);
+  assert.ok(Math.abs(fingerTiltDeg(w, { x: 100, y: 150 }) - 180) < 1e-9);
+  assert.equal(fingerTiltDeg(w, { x: 104, y: 104 }), null);
+  assert.equal(fingerTiltDeg(null, { x: 0, y: 0 }), null);
+});
+
+test("finger direction: pointing up → ground, bent/pointing down → lift, middle holds", () => {
+  const cfg = FINGER_DIRECTION_HYSTERESIS;
+  assert.equal(fingerLiftDesiredFromDirection(0, 1), 0);
+  assert.equal(fingerLiftDesiredFromDirection(cfg.upMaxDeg, 1), 0);
+  assert.equal(fingerLiftDesiredFromDirection(180, 0), 1);
+  assert.equal(fingerLiftDesiredFromDirection(cfg.downMinDeg, 0), 1);
+  const mid = (cfg.upMaxDeg + cfg.downMinDeg) / 2;
+  assert.equal(fingerLiftDesiredFromDirection(mid, 0), 0);
+  assert.equal(fingerLiftDesiredFromDirection(mid, 1), 1);
+  assert.equal(fingerLiftDesiredFromDirection(null, 1), 1);
+  assert.equal(fingerLiftDesiredFromDirection(NaN, 0), 0);
+  // 3 consecutive down frames lift; 3 up frames ground
+  let state = 0, count = 0;
+  for (let k = 1; k <= cfg.confirmFrames; k++) {
+    const out = stepFingerDirectionLift(state, count, 150);
+    state = out.state; count = out.count;
+    assert.equal(state, k === cfg.confirmFrames ? 1 : 0);
+  }
+  for (let k = 1; k <= cfg.confirmFrames; k++) {
+    const out = stepFingerDirectionLift(state, count, 20);
+    state = out.state; count = out.count;
+    assert.equal(state, k === cfg.confirmFrames ? 0 : 1);
+  }
+});
+
+test("fingerLiftValues: state 0 = neutral, state 1 = walk max-lift target (no interpolation)", () => {
+  for (const p of Object.values(ROBOT_PROFILES)) {
+    assert.deepEqual(fingerLiftValues(p, [0, 0, 0, 0]), p.neutral, `${p.id}: ground = neutral`);
+    const full = fingerLiftValues(p, [1, 1, 1, 1]);
+    for (const [leg, targets] of p.fingerLift.entries()) {
+      for (const [idText, target] of Object.entries(targets)) {
+        const i = p.jointIds.indexOf(Number(idText));
+        assert.equal(full[i], Math.round(target), `${p.id}: ${idText} lifted`);
+      }
+    }
+    assert.deepEqual(fingerLiftValues(p, [0.5, 0, 0, 0]), fingerLiftValues(p, [1, 0, 0, 0]), `${p.id}: binary state`);
+  }
+});
+
+test("fingerLiftValues: each leg only moves its own joints; clamps to profile limits", () => {
+  for (const p of Object.values(ROBOT_PROFILES)) {
+    const base = fingerLiftValues(p, [0, 0, 0, 0]);
+    for (let leg = 0; leg < 4; leg++) {
+      const lifts = [0, 0, 0, 0];
+      lifts[leg] = 1;
+      const v = fingerLiftValues(p, lifts);
+      const moved = Object.keys(p.fingerLift[leg]).map((id) => p.jointIds.indexOf(Number(id)));
+      for (let i = 0; i < v.length; i++) {
+        if (!moved.includes(i)) assert.equal(v[i], base[i], `${p.id}: leg ${leg} leaves joint ${p.jointIds[i]} alone`);
+      }
+      const targets = p.fingerLift[leg];
+      for (const idText of Object.keys(targets)) {
+        const i = p.jointIds.indexOf(Number(idText));
+        assert.notEqual(v[i], base[i], `${p.id}: leg ${leg} moves joint ${idText}`);
+      }
+    }
+    assert.deepEqual(fingerLiftValues(p, [true, 0, 0, 1]), fingerLiftValues(p, [1, 0, 0, 1]), `${p.id}: boolean states`);
+  }
+  // out-of-range profile target is clamped by limits
+  const tiny = { ...ROBOT_PROFILES.quaddle, limits: [[-10, 10], [-10, 10], [-10, 10], [-10, 10]] };
+  assert.deepEqual(fingerLiftValues(tiny, [1, 1, 1, 1]), [10, 10, 10, 10]);
+});
+
+test("Bittle friends neutral within limits and finger deltas move shoulders from balance", () => {
+  assert.deepEqual(gaitValues(BT, [10, -10, 5, -5]), [0, 40, 20, 35, 25, 30, 30, 30, 30]);
+  assert.deepEqual(gaitValues(BX, [10, -10, 5, -5]), [0, 40, 20, 35, 25, 30, 30, 30, 30]);
+});
+
+test("Nybble back-leg lift shoulders stay on the forward (-59) side of their -30 neutral", () => {
+  for (const id of ["nybble", "nybbleQ"]) {
+    const p = ROBOT_PROFILES[id];
+    assert.equal(p.fingerLift[2][10], -59, `${id}: RB shoulder`);
+    assert.equal(p.fingerLift[3][11], -59, `${id}: LB shoulder`);
+    assert.ok(p.fingerLift[0][8] > -10 && p.fingerLift[1][9] > -10, `${id}: front shoulders mirrored forward`);
+  }
+});
+
+test("only Nybble profiles tilt the head; Quaddle has no fingerHead", () => {
+  assert.equal(NQ.fingerHead.tiltJoint, 1);
+  assert.equal(NC.fingerHead.tiltJoint, 1);
+  assert.equal(NQ.fingerHead.tiltSign, -1);
+  assert.equal(NC.fingerHead.tiltSign, -1);
+  assert.equal(Q.fingerHead, undefined);
+});
+
+test("applyFingerHead: Nybble writes pan+tilt; Bittle pan only; Quaddle untouched", () => {
+  const nq = gaitValues(NQ, [0, 0, 0, 0]);
+  const withHead = applyFingerHead(NQ, nq, { pan: 25, tilt: -12 });
+  assert.equal(withHead[0], 25);
+  assert.equal(withHead[1], -12);
+  assert.equal(nq[0], 0, "input not mutated");
+
+  const b = gaitValues(BT, [0, 0, 0, 0]);
+  const bHead = applyFingerHead(BT, b, { pan: 25, tilt: -12 });
+  assert.equal(bHead[0], 25);
+  assert.ok(!bHead.includes(-12), "tilt ignored on Bittle");
+  assert.equal(bHead.length, BT.jointIds.length);
+
+  const q = gaitValues(Q, [10, -10, 5, -5]);
+  assert.deepEqual(applyFingerHead(Q, q, { pan: 25, tilt: -12 }), q);
+
+  // clamped to the profile limits
+  assert.equal(applyFingerHead(NQ, nq, { pan: 999, tilt: -999 })[0], 120);
+  assert.equal(applyFingerHead(BT, b, { pan: -999, tilt: 0 })[0], -120);
 });
 
 test("fallbackMode keeps an allowed mode and swaps the pose modes", () => {

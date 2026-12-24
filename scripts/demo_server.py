@@ -60,6 +60,11 @@ class DemoHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(APP), **kwargs)
 
+    def end_headers(self):
+        # Always revalidate app assets so updated JS/HTML is picked up on reload.
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
     def do_POST(self):
         path = self.path.split("?", 1)[0]
         if path != "/api/photo":
