@@ -67,7 +67,8 @@ export const ROBOT_PROFILES = {
     // Finger mode: the head (joints 0, 1) follows the player's head (headFollowAngles). Gains and signs unverified.
     fingerHead: { panGain: 60, rollGain: 1, tiltGain: 120, panSign: 1, tiltSign: 1, visMin: 0.5 },
     // Finger mode: the left thumb's spread swings the tail (joint 2, firmware ±120°). Gain and sign unverified.
-    fingerTail: { joint: 2, gain: 2, range: 60, tailSign: 1 },
+    // deadzone: thumb changes under this many degrees are ignored (moving the other fingers nudges the thumb).
+    fingerTail: { joint: 2, gain: 2, range: 60, deadzone: 8, tailSign: 1 },
     // gb turns the IMU reactions off (pushed → wkF/bkF, knocked → knock); a bare g would toggle.
     // No z: it toggles random mind, which is off by default.
     initCmds: [{ token: "g", params: ["b"], label: "gb" }],
@@ -321,19 +322,25 @@ export function headFollowAngles(cfg, nose, lEar, rEar, tiltBase = 0, rollBase =
   return { pan, tilt: cfg.tiltSign * (rawTilt - tiltBase) * cfg.tiltGain, rawTilt, rawRoll };
 }
 
-/** Thumb spread in degrees: angle between thumb (landmark 2 → 4) and index base (0 → 5), image plane. */
+/**
+ * Thumb spread in degrees: angle between thumb (landmark 2 → 4) and index base (0 → 5).
+ * Pass the hand's 3D world landmarks (z used when present): a flat image angle shifts whenever the hand tilts.
+ */
 export function thumbSpreadDeg(pts) {
   const w = pts && pts[0], m = pts && pts[2], tip = pts && pts[4], ib = pts && pts[5];
   if (!w || !m || !tip || !ib) return null;
-  const ax = tip.x - m.x, ay = tip.y - m.y, bx = ib.x - w.x, by = ib.y - w.y;
-  const na = Math.hypot(ax, ay), nb = Math.hypot(bx, by);
+  const a = [tip.x - m.x, tip.y - m.y, (tip.z ?? 0) - (m.z ?? 0)];
+  const b = [ib.x - w.x, ib.y - w.y, (ib.z ?? 0) - (w.z ?? 0)];
+  const na = Math.hypot(...a), nb = Math.hypot(...b);
   if (!na || !nb) return null;
-  const c = Math.max(-1, Math.min(1, (ax * bx + ay * by) / (na * nb)));
+  const c = Math.max(-1, Math.min(1, (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (na * nb)));
   return (Math.acos(c) * 180) / Math.PI;
 }
 
-/** Tail angle from thumb spread: (spread − base, the spread at READY) × gain, clamped to ±range. */
+/** Tail angle from thumb spread: (spread − base, minus the deadzone) × gain, clamped to ±range. base = spread at READY. */
 export function tailFromThumb(cfg, spread, base) {
-  const v = cfg.tailSign * (spread - base) * cfg.gain;
+  const d = spread - base;
+  const past = Math.sign(d) * Math.max(0, Math.abs(d) - (cfg.deadzone || 0));
+  const v = cfg.tailSign * past * cfg.gain;
   return Math.max(-cfg.range, Math.min(cfg.range, v));
 }

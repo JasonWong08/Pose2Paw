@@ -405,9 +405,17 @@ test("thumbSpreadDeg: angle between thumb (2→4) and index base (0→5)", () =>
   assert.equal(thumbSpreadDeg(null), null);
 });
 
-test("tailFromThumb: base → 0, gain, clamp to ±range", () => {
+test("thumbSpreadDeg uses z when given (3D world landmarks)", () => {
+  const p = handPts({ x: 10, y: 0, z: 10 }); // thumb points straight out of the image plane
+  for (const i of [0, 2, 5]) p[i].z = 0;
+  assert.ok(Math.abs(thumbSpreadDeg(p) - 90) < 1e-9);
+});
+
+test("tailFromThumb: inside the deadzone → 0; beyond it, gain; clamp to ±range", () => {
   assert.equal(tailFromThumb(TC, 40, 40), 0);
-  assert.equal(tailFromThumb(TC, 50, 40), TC.tailSign * TC.gain * 10);
+  assert.equal(tailFromThumb(TC, 40 + TC.deadzone, 40), 0);
+  assert.equal(tailFromThumb(TC, 50 + TC.deadzone, 40), TC.tailSign * TC.gain * 10);
+  assert.equal(tailFromThumb(TC, 30 - TC.deadzone, 40), -TC.tailSign * TC.gain * 10);
   assert.equal(tailFromThumb(TC, 140, 40), TC.tailSign * TC.range);
   assert.equal(tailFromThumb(TC, -100, 40), -TC.tailSign * TC.range);
 });

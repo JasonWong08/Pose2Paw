@@ -5931,7 +5931,8 @@
       const tc = activeProfile().fingerTail;
       if (!tc) return null;
       const ready = st.readyGate.phase === READY_PHASE.READY_FLASH || st.readyGate.phase === READY_PHASE.CONTROLLING;
-      const spread = sample.left ? thumbSpreadDeg(sample.left.pts) : null;
+      const spread = sample.left ? thumbSpreadDeg(sample.left.world) : null; // 3D, not the flat image
+      st.tailSpread = spread;
       if (ready && spread != null) {
         if (st.tailBase == null) st.tailBase = spread; // thumb at READY = tail centred
         if (!st.tailFilter) st.tailFilter = new OneEuroFilter(HEAD_FILTER.mincutoff, HEAD_FILTER.beta);
@@ -6836,6 +6837,7 @@
       };
     }
 
+    const THUMB_TAIL_COLOR = "#ff9f40";
     function drawHandBones(hand) {
       const pts = hand.pts;
       const indexColor = hand.pointingUp ? "#7cff6b" : "#58a6ff";
@@ -6851,6 +6853,12 @@
       }
       drawJoint(pts[HAND.INDEX_TIP], indexColor, 9);
       drawJoint(pts[HAND.MIDDLE_TIP], middleColor, 9);
+      if (hand.side === "Left" && activeProfile().fingerTail) {
+        // Left thumb drives the tail: highlight it while it is detected.
+        for (const [a, b] of [[1, 2], [2, 3], [3, 4]]) drawSegment(pts[a], pts[b], THUMB_TAIL_COLOR, 8);
+        drawJoint(pts[4], THUMB_TAIL_COLOR, 9);
+        drawUnmirroredText(pts[4].x, pts[4].y, "tail", THUMB_TAIL_COLOR, -16);
+      }
       drawJoint(pts[HAND.WRIST], "#00F0FF", 7, hand.side === "Left" ? "L" : "R");
       const tag = hand.side === "Left" ? "L" : "R";
       drawUnmirroredText(
@@ -6959,7 +6967,12 @@
         if (!st.angleFilters) st.angleFilters = createAngleFilters();
         const head = fingerHeadAngles(st, now);
         const tail = fingerTailAngle(st, sample, now);
-        if (activeProfile().fingerTail) lines.push(tail != null ? `  tail: ${tail.toFixed(0)}` : "  tail: —");
+        if (activeProfile().fingerTail) {
+          lines.push(
+            `  tail: ${tail != null ? tail.toFixed(0) : "—"}  (thumb ${st.tailSpread != null ? st.tailSpread.toFixed(0) : "—"}°` +
+              (st.tailBase != null ? `, centred ${st.tailBase.toFixed(0)}°)` : ")")
+          );
+        }
         if (activeProfile().fingerHead) {
           lines.push(head ? `  head: pan ${head.pan.toFixed(0)}  tilt ${head.tilt.toFixed(0)}` : "  head: not found");
         }
