@@ -46,26 +46,33 @@ Porting notes. These follow `control.py`: 3D landmarks, confidence 0.5, a 2° de
 - one person is paired per robot;
 - the pose model is MediaPipe `lite` (the original defaults to BlazePose `heavy`).
 
-### 3. Finger Tracking
+### 3. Finger Tracking (Quaddle, Nybble Q)
 
-Built for crowded events, where several people in view confuse full-body tracking. Hold both hands up: index fingers drive the front legs, middle fingers the back legs, and each hand controls its own side. With the right timing and amplitude, Quaddle can walk, trot or bound.
-
-On **Nybble Q**, Finger Tracking drives the whole cat:
-
-| You move | Nybble Q moves |
-|---|---|
-| Left index finger | left front leg |
-| Right index finger | right front leg |
-| Left middle finger | left back leg |
-| Right middle finger | right back leg |
-| Your head, turning left or right | its head, turning |
-| Your head, looking up or down | its head, nodding |
-| Your head, tilting toward a shoulder | its head, turning a little that way (it has no motor to copy the tilt itself) |
-| Left thumb, out or tucked in | its tail, swinging |
-
-To pair, face the camera and raise both hands with index and middle fingers pointing up. The app draws a line between your ears and a ring on your nose once it has found your head, and highlights your left thumb in orange. Your head and thumb positions at READY count as level and centred. Once you're controlling, the legs only need your hands: if your face or thumb is lost, the head or tail holds its last position. The head moves like your reflection. Strengths and directions are first guesses, set in `fingerHead` and `fingerTail` in `app/robot-profiles.js`.
+Made for crowded events, where several people in view confuse full-body tracking. The app watches only your hands, plus your face for Nybble Q.
 
 [![Two hands make V signs in front of a webcam: index fingers move Quaddle's front legs and middle fingers its back legs; then visitors at an event steer Quaddle along a cardboard box track](media/finger-tracking.gif)](https://youtu.be/kbk8TnLfSDU)
+
+**To start:** hold up both hands, palms to the camera, in a V sign (index and middle fingers up), and hold through 3-2-1. For Nybble Q, face the camera too: the countdown waits until the app has found your head.
+
+**What moves what:**
+
+| You move | Quaddle | Nybble Q |
+|---|---|---|
+| Index fingers | front legs | front legs |
+| Middle fingers | back legs | back legs |
+| Head: turn left or right | — | head turns |
+| Head: look up or down | — | head nods |
+| Head: tilt toward a shoulder | — | head turns a little that way |
+| Left thumb: out or tucked in | — | tail swings |
+
+Each hand drives the legs on its own side. Bend and straighten your fingers in rhythm and the robot walks, trots or bounds.
+
+**Good to know:**
+- Your head and thumb positions at READY count as straight ahead and tail centred.
+- The robot's head moves like your reflection.
+- On screen, the app marks your head with a line between your ears and a ring on your nose, and colours your left thumb orange.
+- If your face or thumb drops out of view, the head or tail holds still; your fingers keep driving the legs.
+- Nybble Q's head and tail settings are first guesses. If they move the wrong way or too little, see Troubleshooting.
 
 ### 4. Body Follow (Quaddle)
 
