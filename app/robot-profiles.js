@@ -69,9 +69,11 @@ export const ROBOT_PROFILES = {
     // Finger mode: the left thumb's spread swings the tail (joint 2, firmware ±120°). Gain and sign unverified.
     // deadzone: thumb changes under this many degrees are ignored (moving the other fingers nudges the thumb).
     fingerTail: { joint: 2, gain: 2, range: 60, deadzone: 8, tailSign: 1 },
-    // gb turns the IMU reactions off (pushed → wkF/bkF, knocked → knock); a bare g would toggle.
-    // No z: it toggles random mind, which is off by default.
-    initCmds: [{ token: "g", params: ["b"], label: "gb" }],
+    initCmds: [
+      { token: "X", params: [], label: "X" },
+      { token: "g", params: ["u"], label: "gu" },
+      { token: "k", params: ["up"], label: "kup" },
+    ],
     gyroOffCmd: { token: "g", params: ["b"], label: "gb" }, // also sent before the Upper Body sit-up
   },
   nybble: {
@@ -141,6 +143,7 @@ export function jointPairs(profile, values, extraPairs = []) {
  *   bytes [token..., param0&0xff, ..., 126('~')] as "bytes:[...]"
  */
 export function encodeCommand(token, params) {
+  if (token === "X" && params.length === 0) return token;
   if (token.charCodeAt(0) >= 65 && token.charCodeAt(0) <= 90) {
     const byteArray = [];
     for (let i = 0; i < token.length; i++) byteArray.push(token.charCodeAt(i));

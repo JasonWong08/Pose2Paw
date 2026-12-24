@@ -4545,7 +4545,7 @@
         const start = Date.now();
         while (Date.now() - start < MODEL_QUERY_TIMEOUT_MS) {
           if (gen !== serialInitGen || !transport.isConnected()) return null;
-          const id = profileIdFromReply(transport.serialBuffer.slice(from));
+          const id = startupModel(transport.serialBuffer.slice(from));
           if (id) return id;
           await new Promise((r) => setTimeout(r, 20));
         }
@@ -4553,68 +4553,76 @@
       return null;
     }
 
-    /**
-     * First connect and every reconnect: send the active profile's init
-     * commands (Quaddle: `z1` then `gb`, IMU balance off). USB/BLE detect the
-     * robot with `?` first.
-     */
+    const wifiInitSessions = new WeakMap();
+
+    function startupModel(reply) {
+      return /^Bittle X[ \t]*[\r\n]/m.test(reply) ? "bittleX" : profileIdFromReply(reply);
+    }
+
     function sendConnectInitCmds({ ip = null, serial = false, detect = serial } = {}) {
       // A (re)connected robot is standing until Upper Body sits it up again.
       if (serial) {
         seatedRobots.delete(SERIAL_ROBOT_ID);
         seatedRobots.delete(BLE_ROBOT_ID);
       } else if (ip) seatedRobots.delete(ip);
-      const timeoutMs = Math.max(CMD_ACK_TIMEOUT_MS, 800);
-      const sendOne = (item) => {
-        if (serial) {
-          if (!transport.isConnected()) return Promise.reject(new Error("Serial not connected"));
-          return transport
-            .send(item.command, {
-              addNewline: true,
-              logConsole: false,
-              logSerial: false,
-            })
-            .then(() => "serial");
-        }
-        return sendRobotCommand(item.command, {
-          token: item.token,
-          timeoutMs,
-          robotIds: ip ? [ip] : null,
-        });
-      };
+      const gen = serial ? ++serialInitGen : Symbol();
+      const client = serial ? null : petoiPool.clients.get(ip);
+      if (serial) serialInitPending = true;
+      else if (client) wifiInitSessions.set(client, gen);
+      else return;
+      const current = () => serial
+        ? gen === serialInitGen && transport.isConnected()
+        : wifiInitSessions.get(client) === gen && petoiPool.clients.get(ip) === client && petoiPool.isConnected(ip);
+
       (async () => {
-        const gen = serial ? ++serialInitGen : 0;
-        if (serial) serialInitPending = true;
         try {
-          if (detect) {
-            let id = null;
+          let id = null;
+          if (detect || !serial) {
             try {
-              id = await detectRobotProfile(gen);
+              if (serial) id = await detectRobotProfile(gen);
+              else {
+                const reply = await petoiPool.sendAndWait(ip, "?", MODEL_QUERY_TIMEOUT_MS);
+                id = startupModel((reply.results || []).join("\n") + "\n");
+              }
             } catch (e) {
               addConsoleMessage("Robot query failed: " + (e.message || e), "warn");
             }
-            if (gen !== serialInitGen) return; // a newer connect took over
-            if (id) setRobotProfile(id, { source: "detected" });
-            else addConsoleMessage("Robot not detected; using " + activeProfile().label + " (Robot menu)", "warn");
+            if (!current()) return;
+            if (serial && id && id !== "bittleX") setRobotProfile(id, { source: "detected" });
+            if (!id) addConsoleMessage("Robot not detected; using " + activeProfile().label, "warn");
           }
-          const cmds = activeProfile().initCmds.map((c) => ({
-            command: encodeCommand(c.token, c.params),
-            token: c.token,
-            label: c.label,
-          }));
-          for (const item of cmds) {
-            if (serial && gen !== serialInitGen) return; // a newer connect took over
+          const profile = id === "bittleX" ? ROBOT_PROFILES.nybbleQ : ROBOT_PROFILES[id] || activeProfile();
+          const waitForAck = profile.id === "nybbleQ";
+          for (const item of profile.initCmds) {
+            if (!current()) return;
+            const command = encodeCommand(item.token, item.params);
+            const start = performance.now();
             try {
-              const via = await sendOne(item);
-              addConsoleMessage("Sent " + item.label + " → " + via, "good");
+              if (serial) {
+                const from = transport.serialBuffer.length;
+                await transport.send(command, { addNewline: true, logConsole: false, logSerial: false });
+                if (waitForAck) await transport.waitForToken(item.token, 3000, from);
+              } else {
+                const reply = await petoiPool.sendAndWait(ip, command, waitForAck ? 3000 : Math.max(CMD_ACK_TIMEOUT_MS, 800));
+                if (waitForAck && !reply.results?.some(line => String(line).split(/[\r\n]/).some(t => t.trim() === item.token))) {
+                  throw new Error("Missing token " + item.token);
+                }
+              }
+              addConsoleMessage("Sent " + item.label + " ? " + (serial ? "serial" : ip), "good");
             } catch (e) {
-              addConsoleMessage(item.label + " failed: " + (e.message || e), "warn");
+              if (!current()) return;
+              addConsoleMessage(item.label + ": " + (e.message || e), "warn");
+              if (waitForAck) {
+                const remaining = Math.ceil(3000 - (performance.now() - start));
+                if (remaining > 0) await new Promise(resolve => setTimeout(resolve, remaining));
+              }
             }
           }
         } finally {
           if (serial && gen === serialInitGen) serialInitPending = false;
+          if (!serial && wifiInitSessions.get(client) === gen) wifiInitSessions.delete(client);
         }
-        if (!serial || gen === serialInitGen) seatConnectedRobotsIfUpper();
+        if (serial ? current() : client === petoiPool.clients.get(ip)) seatConnectedRobotsIfUpper();
       })();
     }
 
@@ -4647,6 +4655,7 @@
       const q = getCmdQueue(queueKey);
       if (robotIds !== undefined) q.robotIds = robotIds;
       if (q.busy || q.held || !q.latestAngles || serialInitPending) return;
+      if (petoiPool.list().some(ip => wifiInitSessions.has(petoiPool.clients.get(ip)))) return;
       if (!connectedRobotsOrdered().length) {
         statControlEl.textContent =
           t("notConnected") + " a=[" + q.latestAngles.join(",") + "]";

@@ -195,8 +195,8 @@ test("profileIdFromReply finds Nybble Q", () => {
 const bytesOf = (command) => new Uint8Array(JSON.parse(command.slice("bytes:".length)));
 const asCommand = (bytes) => "bytes:" + JSON.stringify(Array.from(bytes));
 
-test("Nybble Q turns gyro balance off on connect (gb sets it; it is not a toggle)", () => {
-  assert.deepEqual(NQ.initCmds.map((c) => encodeCommand(c.token, c.params)), ["gb"]);
+test("Nybble Q disables modes and gyro before standing", () => {
+  assert.deepEqual(NQ.initCmds.map((c) => encodeCommand(c.token, c.params)), ["X", "gu", "kup"]);
 });
 
 test("splitIFrame: a 22-byte Nybble Q frame becomes frames of at most 20 bytes, every joint kept", () => {
