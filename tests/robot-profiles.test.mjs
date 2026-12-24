@@ -21,6 +21,8 @@ import {
   flipLikeOriginal,
   sitUpFrames,
   headFollowAngles,
+  thumbSpreadDeg,
+  tailFromThumb,
 } from "../app/robot-profiles.js";
 
 const Q = ROBOT_PROFILES.quaddle;
@@ -383,4 +385,36 @@ test("headFollowAngles: ear line tilted 20° (head toward a shoulder) adds rollG
   assert.ok(Math.abs(headFollowAngles(HC, nose, l, r, 0.3, 20).pan) < 1e-6);
   // ear labels swapped → same roll (measured left-to-right on the image)
   assert.ok(Math.abs(headFollowAngles(HC, nose, r, l, 0.3, 0).rawRoll - 20) < 1e-9);
+});
+
+// ——— Finger mode tail (left thumb, Nybble Q) ———
+const TC = NQ.fingerTail;
+const handPts = (thumbTip) => {
+  const p = [];
+  p[0] = { x: 0, y: 0 }; // wrist
+  p[2] = { x: 10, y: 0 }; // thumb MCP
+  p[4] = thumbTip;
+  p[5] = { x: 0, y: -10 }; // index MCP: index base points up (−y)
+  return p;
+};
+
+test("thumbSpreadDeg: angle between thumb (2→4) and index base (0→5)", () => {
+  assert.ok(Math.abs(thumbSpreadDeg(handPts({ x: 10, y: -10 })) - 0) < 1e-9); // thumb parallel to index
+  assert.ok(Math.abs(thumbSpreadDeg(handPts({ x: 20, y: 0 })) - 90) < 1e-9); // thumb straight out
+  assert.equal(thumbSpreadDeg(handPts(null)), null);
+  assert.equal(thumbSpreadDeg(null), null);
+});
+
+test("tailFromThumb: base → 0, gain, clamp to ±range", () => {
+  assert.equal(tailFromThumb(TC, 40, 40), 0);
+  assert.equal(tailFromThumb(TC, 50, 40), TC.tailSign * TC.gain * 10);
+  assert.equal(tailFromThumb(TC, 140, 40), TC.tailSign * TC.range);
+  assert.equal(tailFromThumb(TC, -100, 40), -TC.tailSign * TC.range);
+});
+
+test("finger I command carries the tail as an extra 2, angle pair (round trip through the encoder)", () => {
+  const values = clampToProfile(NQ, gaitValues(NQ, [10, -10, 5, -5]));
+  const pairs = decodeI(encodeCommand("I", jointPairs(NQ, values, [[TC.joint, 33]])));
+  assert.deepEqual(pairs.slice(-2), [2, 33]);
+  assert.deepEqual(pairs.slice(0, -2), jointPairs(NQ, values));
 });

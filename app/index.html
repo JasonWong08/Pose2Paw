@@ -1618,6 +1618,8 @@
       sitUpFrames,
       clampToProfile,
       headFollowAngles,
+      thumbSpreadDeg,
+      tailFromThumb,
     } from "./robot-profiles.js";
     import { BLE_OPTIONAL_SERVICES, JDY23_UART, openBleUart } from "./ble-uart.js";
 
@@ -1793,9 +1795,9 @@
         expandMotion: "Waiting for stretch calibration",
         raiseArmsPrompt: "Fully extend arms and legs,\nraise elbows above shoulders",
         peacePrompt: "Raise both hands\nIndex and middle pointing up",
-        peacePromptHead: "Face the camera and raise both hands\nIndex and middle pointing up\nIndex → front legs · Middle → back legs · Head → head",
+        peacePromptHead: "Face the camera and raise both hands\nIndex and middle pointing up\nIndex → front legs · Middle → back legs · Left thumb → tail · Head → head",
         headIllegalFinger: "Head not found!\nFace the camera; keep your head and both hands in frame",
-        "readyFlash-finger-head": "Start moving your fingers and head!\nIndex → front legs · Middle → back legs\nLeft hand → left legs · Right hand → right legs · Head → head",
+        "readyFlash-finger-head": "Start moving your fingers and head!\nIndex → front legs · Middle → back legs\nLeft hand → left legs · Right hand → right legs · Left thumb → tail · Head → head",
         getReadyN: "Keep your pose steady\n{n}",
         readyFlash: "Start moving",
         "readyFlash-finger": "Start moving your fingers!\nIndex → front legs · Middle → back legs",
@@ -2008,9 +2010,9 @@
         expandMotion: "等待舒展标定",
         raiseArmsPrompt: "使双臂和双腿充分舒展，\n双肘抬过肩",
         peacePrompt: "举起双手\n食指与中指朝上",
-        peacePromptHead: "面向镜头并举起双手\n食指与中指朝上\n食指 → 前腿 · 中指 → 后腿 · 头 → 头",
+        peacePromptHead: "面向镜头并举起双手\n食指与中指朝上\n食指 → 前腿 · 中指 → 后腿 · 左拇指 → 尾巴 · 头 → 头",
         headIllegalFinger: "未识别头部！\n请面向镜头，让头部和双手都在画面中",
-        "readyFlash-finger-head": "开始移动手指和头部！\n食指 → 前腿 · 中指 → 后腿\n左手 → 左腿 · 右手 → 右腿 · 头 → 头",
+        "readyFlash-finger-head": "开始移动手指和头部！\n食指 → 前腿 · 中指 → 后腿\n左手 → 左腿 · 右手 → 右腿 · 左拇指 → 尾巴 · 头 → 头",
         getReadyN: "Keep your pose steady\n{n}",
         readyFlash: "Start moving",
         "readyFlash-finger": "Start moving your fingers!\nIndex → front legs · Middle → back legs",
@@ -4078,6 +4080,9 @@
       st.calibLocked = false;
       st.headTiltBase = null; // finger head follow: re-level at the next READY
       st.headRollBase = null;
+      st.tailBase = null; // finger tail: re-centre at the next READY
+      st.tailLast = null;
+      if (st.tailFilter) st.tailFilter.reset();
       st.headLast = null;
       if (st.headFilters) st.headFilters.forEach((f) => f.reset());
       if (st.trackers) st.trackers.forEach((tr) => tr.reset());
@@ -4624,7 +4629,7 @@
     function estimateJointMoveMs(fromAngles, toAngles) {
       let maxDiff = 0;
       for (let i = 0; i < toAngles.length; i++) {
-        const prev = fromAngles ? fromAngles[i] : activeProfile().neutral[i];
+        const prev = (fromAngles ? fromAngles[i] : activeProfile().neutral[i]) ?? 0; // extra pairs (tail) have no neutral
         maxDiff = Math.max(maxDiff, Math.abs(toAngles[i] - prev));
       }
       const steps = Math.round(maxDiff / JOINT_TRANSFORM_SPEED);
@@ -4657,7 +4662,10 @@
       q.lastSentAngles = angles;
       q.busy = true;
 
-      const command = encodeCommand("I", jointPairs(activeProfile(), angles));
+      // angles = profile joints, then any extra joints (q.extraIds, e.g. the Finger mode tail).
+      const n = activeProfile().jointIds.length;
+      const extra = (q.extraIds || []).map((id, i) => [id, angles[n + i]]);
+      const command = encodeCommand("I", jointPairs(activeProfile(), angles.slice(0, n), extra));
       scheduleSurprisePhoto();
       const ids = q.robotIds == null ? null : q.robotIds;
       sendRobotCommand(command, {
@@ -4687,7 +4695,7 @@
     }
 
     /** Push the latest target (activeProfile().jointIds order) and send when idle. */
-    function queueJointValues(values, { queueKey, robotIds, updateHud, skipDeadband = false }) {
+    function queueJointValues(values, { queueKey, robotIds, updateHud, skipDeadband = false, extraPairs = [] }) {
       if (!connectedRobotsOrdered().length) {
         if (updateHud) {
           statControlEl.textContent = t("notConnected") + " a=[" + values.join(",") + "]";
@@ -4695,7 +4703,8 @@
         return { a: values, sent: false };
       }
       const q = getCmdQueue(queueKey);
-      q.latestAngles = values.slice();
+      q.latestAngles = values.concat(extraPairs.map(([, v]) => v));
+      q.extraIds = extraPairs.map(([id]) => id);
       q.robotIds = robotIds;
       q.skipDeadband = skipDeadband;
       if (q.busy || serialInitPending) {
@@ -4800,7 +4809,8 @@
         values = clampToProfile(activeProfile(), values);
       }
       lastControlSnapshot.a = values; // debug HUD prints these per profile joint
-      return queueJointValues(values, { queueKey, robotIds, updateHud });
+      const extraPairs = opts && opts.tail != null ? [[activeProfile().fingerTail.joint, Math.round(opts.tail)]] : [];
+      return queueJointValues(values, { queueKey, robotIds, updateHud, extraPairs });
     }
 
     const IMITATION_KEYS = ["neckH", "neckV", "shoulderL", "shoulderR", "elbowL", "elbowR", "spine"];
@@ -5904,6 +5914,20 @@
       return st.headLast || null;
     }
 
+    /** Finger mode tail from the left thumb's spread, 1€-smoothed; base taken at READY; thumb lost → holds. */
+    function fingerTailAngle(st, sample, now) {
+      const tc = activeProfile().fingerTail;
+      if (!tc) return null;
+      const ready = st.readyGate.phase === READY_PHASE.READY_FLASH || st.readyGate.phase === READY_PHASE.CONTROLLING;
+      const spread = sample.left ? thumbSpreadDeg(sample.left.pts) : null;
+      if (ready && spread != null) {
+        if (st.tailBase == null) st.tailBase = spread; // thumb at READY = tail centred
+        if (!st.tailFilter) st.tailFilter = new OneEuroFilter(HEAD_FILTER.mincutoff, HEAD_FILTER.beta);
+        st.tailLast = st.tailFilter.filter(tailFromThumb(tc, spread, st.tailBase), now);
+      }
+      return st.tailLast ?? null;
+    }
+
     function drawFingerHead() {
       const h = fingerHeadPts;
       if (!h || performance.now() - h.t >= FINGER_HEAD_STALE_MS) return;
@@ -6922,11 +6946,14 @@
           controlLayout.mode === "sync" ? null : (asg.robotIds || []).slice();
         if (!st.angleFilters) st.angleFilters = createAngleFilters();
         const head = fingerHeadAngles(st, now);
+        const tail = fingerTailAngle(st, sample, now);
+        if (activeProfile().fingerTail) lines.push(tail != null ? `  tail: ${tail.toFixed(0)}` : "  tail: —");
         if (activeProfile().fingerHead) {
           lines.push(head ? `  head: pan ${head.pan.toFixed(0)}  tilt ${head.tilt.toFixed(0)}` : "  head: not found");
         }
         updateGaitControl(pitches, {
           head,
+          tail,
           allowSend: allowSend && queueKey !== "__none__",
           trackers: st.trackers,
           angleFilters: st.angleFilters,

@@ -66,6 +66,8 @@ export const ROBOT_PROFILES = {
     imitation: NYBBLE_IMITATION,
     // Finger mode: the head (joints 0, 1) follows the player's head (headFollowAngles). Gains and signs unverified.
     fingerHead: { panGain: 60, rollGain: 1, tiltGain: 120, panSign: 1, tiltSign: 1, visMin: 0.5 },
+    // Finger mode: the left thumb's spread swings the tail (joint 2, firmware ±120°). Gain and sign unverified.
+    fingerTail: { joint: 2, gain: 2, range: 60, tailSign: 1 },
     // gb turns the IMU reactions off (pushed → wkF/bkF, knocked → knock); a bare g would toggle.
     // No z: it toggles random mind, which is off by default.
     initCmds: [{ token: "g", params: ["b"], label: "gb" }],
@@ -124,9 +126,10 @@ export function gaitValues(profile, deltas) {
 }
 
 /** values (profile.jointIds order) → flat [id, angle, id, angle, ...]. */
-export function jointPairs(profile, values) {
+export function jointPairs(profile, values, extraPairs = []) {
   const out = [];
   profile.jointIds.forEach((id, i) => out.push(id, values[i]));
+  for (const [id, v] of extraPairs) out.push(id, v); // e.g. Finger mode tail [2, angle]
   return out;
 }
 
@@ -316,4 +319,21 @@ export function headFollowAngles(cfg, nose, lEar, rEar, tiltBase = 0, rollBase =
   const rawRoll = (Math.atan2(uy, ux) * 180) / Math.PI;
   const pan = cfg.panSign * (r * cfg.panGain + (rawRoll - rollBase) * cfg.rollGain);
   return { pan, tilt: cfg.tiltSign * (rawTilt - tiltBase) * cfg.tiltGain, rawTilt, rawRoll };
+}
+
+/** Thumb spread in degrees: angle between thumb (landmark 2 → 4) and index base (0 → 5), image plane. */
+export function thumbSpreadDeg(pts) {
+  const w = pts && pts[0], m = pts && pts[2], tip = pts && pts[4], ib = pts && pts[5];
+  if (!w || !m || !tip || !ib) return null;
+  const ax = tip.x - m.x, ay = tip.y - m.y, bx = ib.x - w.x, by = ib.y - w.y;
+  const na = Math.hypot(ax, ay), nb = Math.hypot(bx, by);
+  if (!na || !nb) return null;
+  const c = Math.max(-1, Math.min(1, (ax * bx + ay * by) / (na * nb)));
+  return (Math.acos(c) * 180) / Math.PI;
+}
+
+/** Tail angle from thumb spread: (spread − base, the spread at READY) × gain, clamped to ±range. */
+export function tailFromThumb(cfg, spread, base) {
+  const v = cfg.tailSign * (spread - base) * cfg.gain;
+  return Math.max(-cfg.range, Math.min(cfg.range, v));
 }
