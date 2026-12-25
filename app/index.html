@@ -3774,7 +3774,6 @@
       st.calibLocked = false;
       st.headTiltBase = null; // finger head follow: re-level at the next READY
       st.headRollBase = null;
-      st.tailBase = null; // finger tail: re-centre at the next READY
       st.tailLast = null;
       if (st.tailFilter) st.tailFilter.reset();
       st.headLast = null;
@@ -5715,7 +5714,7 @@
       return st.headLast || null;
     }
 
-    /** Finger mode tail from the left thumb's spread, 1€-smoothed; base taken at READY; thumb lost → holds. */
+    /** Finger mode tail from the left thumb's spread: fixed thumb range from the profile, 1€-smoothed, output deadband; thumb lost → holds. */
     function fingerTailAngle(st, sample, now) {
       const tc = activeProfile().fingerTail;
       if (!tc) return null;
@@ -5723,9 +5722,12 @@
       const spread = sample.left ? thumbSpreadDeg(sample.left.world) : null; // 3D, not the flat image
       st.tailSpread = spread;
       if (ready && spread != null) {
-        if (st.tailBase == null) st.tailBase = spread; // thumb at READY = tail centred
-        if (!st.tailFilter) st.tailFilter = new OneEuroFilter(TAIL_FILTER.mincutoff, TAIL_FILTER.beta);
-        st.tailLast = st.tailFilter.filter(tailFromThumb(tc, spread, st.tailBase), now);
+        const raw = tailFromThumb(tc, spread);
+        if (raw != null) {
+          if (!st.tailFilter) st.tailFilter = new OneEuroFilter(TAIL_FILTER.mincutoff, TAIL_FILTER.beta);
+          const f = st.tailFilter.filter(raw, now);
+          if (st.tailLast == null || Math.abs(f - st.tailLast) >= (tc.deadband || 0)) st.tailLast = f;
+        }
       }
       return st.tailLast ?? null;
     }
@@ -6771,7 +6773,7 @@
         if (activeProfile().fingerTail) {
           lines.push(
             `  tail: ${tail != null ? tail.toFixed(0) : "—"}  (thumb ${st.tailSpread != null ? st.tailSpread.toFixed(0) : "—"}°` +
-              (st.tailBase != null ? `, centred ${st.tailBase.toFixed(0)}°)` : ")")
+              `, range ${activeProfile().fingerTail.thumbIn}→${activeProfile().fingerTail.thumbOut}°)`
           );
         }
         if (activeProfile().fingerHead) {

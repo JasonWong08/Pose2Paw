@@ -129,3 +129,16 @@ Tasks 2–4 together: `Finger tail: map the thumb's full range to the tail swing
 
 - Per-player thumb calibration (one measured range for everyone).
 - Tail on other robots (only Nybble Q has `fingerTail`).
+
+## Amendment: measurement and scope (2026-12-24, approved by Kai)
+
+**Task 1 measured** (8084 tab, Nybble Q, Kai's left hand, HUD `thumb N°` sampled every 200 ms; medians):
+
+| Run | Tucked | Out | Tucked after out |
+|---|---|---|---|
+| 1 | 18 | 62 (61 on a second out) | 32 |
+| 2 | 21 | 66 (64 on a second out) | 35 |
+
+The two tucked holds disagree by 14°, in both runs, the same way: a tuck right after "out" reads about 33°. Step 3's rule (agree within 8°) failed twice, so the numbers went to Kai; he approved **thumbIn 35, thumbOut 60**: every tucked reading (18–35°) is the full swing one way, out (62–66°) the full swing the other, about 47° centred.
+
+**Scope:** classic Nybble too (it has Nybble Q's `fingerTail` since 1171c5a). Help text `helpFingerTailHtml` (7 languages) is updated with the README: it says the READY thumb is the centre.
