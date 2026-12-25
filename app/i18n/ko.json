@@ -2,6 +2,8 @@
   "appTitle": "손과 몸으로 Petoi 로봇 조종하기",
   "trackModeAria": "추적 모드",
   "robotLabel": "로봇",
+  "robotMismatch": "⚠ 로봇이 {model}(이)라고 응답했어요",
+  "robotMismatchUse": "{model} 사용",
   "modeElbow": "팔꿈치·무릎 추적",
   "modeUpper": "상체 추적",
   "modeFinger": "손가락 추적",

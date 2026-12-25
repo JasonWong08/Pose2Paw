@@ -2,6 +2,8 @@
   "appTitle": "Control a Petoi robot with your hands and body",
   "trackModeAria": "Tracking mode",
   "robotLabel": "Robot",
+  "robotMismatch": "⚠ The robot says it is a {model}",
+  "robotMismatchUse": "Use {model}",
   "modeElbow": "Elbow & Knee Tracking",
   "modeUpper": "Upper Body Tracking",
   "modeFinger": "Finger Tracking",

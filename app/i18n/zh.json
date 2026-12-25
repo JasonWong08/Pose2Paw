@@ -2,6 +2,8 @@
   "appTitle": "用双手和身体控制 Petoi 机器人",
   "trackModeAria": "追踪模式",
   "robotLabel": "机器人",
+  "robotMismatch": "⚠ 机器人报告自己是 {model}",
+  "robotMismatchUse": "改用 {model}",
   "modeElbow": "肘膝追踪",
   "modeUpper": "上半身追踪",
   "modeFinger": "手指追踪",
