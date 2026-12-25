@@ -5,6 +5,7 @@ import {
   ROBOT_PROFILES,
   clampToProfile,
   gaitValues,
+  fingerFlexValues,
   fingerLiftValues,
   FINGER_BEND_RANGES,
   FINGER_LIFT_HYSTERESIS,
@@ -738,4 +739,28 @@ test("Classic Nybble: same head and tail follow as Nybble Q (only the board and 
   assert.deepEqual(N.fingerHead, Q.fingerHead);
   assert.deepEqual(N.fingerTail, Q.fingerTail);
   assert.equal(headTailFollow({ pan: 5, tilt: 5 }, 30, false, N).tail, 0);
+});
+
+test("Finger Tracking: straight fingers hold the standing pose on Nybble and Bittle robots", () => {
+  for (const id of ["nybbleQ", "nybble", "bittle", "bittleX", "bittleXArm"]) {
+    const R = ROBOT_PROFILES[id];
+    assert.equal(R.fingerFromStand, true, id);
+    assert.deepEqual(fingerFlexValues(R, [-25, -25, -25, -25], 25), R.neutral, id);
+  }
+});
+
+test("Finger Tracking: a full bend swings the shoulder 50° one way", () => {
+  assert.deepEqual(fingerFlexValues(ROBOT_PROFILES.bittleX, [25, 25, 25, 25], 25), [0, 80, 80, 80, 80, 30, 30, 30, 30]);
+  assert.deepEqual(fingerFlexValues(NQ, [25, 25, 25, 25], 25), [0, 0, 80, 80, 20, 20, 30, 30, -30, -30]);
+});
+
+test("Finger Tracking: Quaddle is unchanged", () => {
+  assert.equal(Q.fingerFromStand, undefined);
+  assert.deepEqual(fingerFlexValues(Q, [10, -10, 5, -5], 25), gaitValues(Q, [10, -10, 5, -5]));
+});
+
+test("Finger Tracking: Bittle X straight fingers round-trip as the standing pose", () => {
+  const BX = ROBOT_PROFILES.bittleX;
+  const pairs = decodeI(encodeCommand("I", jointPairs(BX, fingerFlexValues(BX, [-25, -25, -25, -25], 25))));
+  assert.deepEqual(pairs, [0, 0, 8, 30, 9, 30, 10, 30, 11, 30, 12, 30, 13, 30, 14, 30, 15, 30]);
 });
