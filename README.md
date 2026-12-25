@@ -34,7 +34,7 @@ Made for crowded events, where several people in view confuse full-body tracking
 
 [![Two hands make V signs in front of a webcam: index fingers move Quaddle's front legs and middle fingers its back legs; then visitors at an event steer Quaddle along a cardboard box track](media/finger-tracking.gif)](https://youtu.be/kbk8TnLfSDU)
 
-**To start:** hold up both hands, palms to the camera, in a V sign (index and middle fingers up), and hold through 3-2-1. On robots with a head, face the camera too: the countdown waits until the app has found your head (unless **🙂 Head & tail** is off).
+**To start:** hold up both hands, palms to the camera, in a V sign (index and middle fingers up), and hold through 3-2-1. On robots with a head, face the camera too: the countdown waits until the app has found your head (unless **🙂 Head & tail** is off). On the Nybble and Bittle robots, after READY the robot keeps standing until you move a finger, then eases into following your fingers.
 
 **What moves what:**
 
@@ -50,7 +50,7 @@ Made for crowded events, where several people in view confuse full-body tracking
 Each hand drives the legs on its own side. Bend and straighten your fingers in rhythm and the robot walks, trots or bounds.
 
 **Good to know:**
-- Your head's up/down and side tilt at READY count as level, and your thumb at READY as tail centred; left/right is measured from facing the camera. Get ready with your thumb halfway out so the tail can swing both ways.
+- Your head's up/down and side tilt at READY count as level; left/right is measured from facing the camera. Tuck your left thumb in to swing the tail fully one way and spread it out for the other; halfway centres it.
 - The robot's head moves like your reflection.
 - On screen, the app marks your head with a line between your ears and a ring on your nose, and colours your left thumb orange.
 - If your face or thumb drops out of view, the head or tail holds still; your fingers keep driving the legs.
@@ -173,7 +173,7 @@ Physical AI is AI that perceives the real world and acts in it through a body. H
   standCmd: { token: "k", params: ["up"], label: "kup" }, // sent by 🧍 Stand
   imitation: { headTiltOffset, backShoulder, backKneeBase, backKneeSpineDiv } | null,
   fingerHead: { panJoint, tiltJoint, panGain, rollGain, tiltGain, panSign, tiltSign, visMin }, // optional: Finger mode head follow; tiltJoint null = pan only
-  fingerTail: { joint, gain, range, deadzone, tailSign },                // optional: Finger mode left thumb → tail
+  fingerTail: { joint, thumbIn, thumbOut, range, deadband, tailSign },   // optional: Finger mode left thumb → tail
   initCmds: [{ token, params, label, text }], // sent after connect; text = send this string as is (for tokens encodeCommand would send as binary)
 }
 ```

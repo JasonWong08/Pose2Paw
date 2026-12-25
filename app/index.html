@@ -1639,6 +1639,8 @@
       ROBOT_PROFILES,
       gaitValues,
       fingerLiftValues,
+      fingerMovedFrom,
+      fingerEaseWeight,
       fallbackMode,
       jointPairs,
       encodeCommand,
@@ -1776,6 +1778,9 @@
     const B_BASE = ROBOT_PROFILES.quaddle.neutral;
     /** Usable angle range around baseline: [b - RANGE, b + RANGE]. */
     const ANGLE_RANGE = 25;
+    /** Finger Tracking start (profile.fingerReadyHold): stand until a leg angle moves this far from READY, then ease in. */
+    const FINGER_EASE_MOVE_DEG = 20; // 8 started on a still hand's drift (Bittle X, 2026-12-24 18:20: RB +8 after 2.5 s)
+    const FINGER_EASE_MS = 600;
     /** Minimum pitch span (degrees) before mapping is considered valid. */
     const MIN_PCT_SPAN = 3;
     /**
@@ -2208,6 +2213,7 @@
           trackers: null, // filled once PctRangeTracker / JOINT_NAMES exist
           angleFilters: null,
           fingerLiftStates: Array.from({ length: 4 }, () => ({ state: 0, count: 0 })),
+          fingerEase: { ref: null, startAt: null },
           calibLocked: false,
         });
       }
@@ -2221,6 +2227,7 @@
       if (!st.fingerLiftStates) {
         st.fingerLiftStates = Array.from({ length: 4 }, () => ({ state: 0, count: 0 }));
       }
+      if (!st.fingerEase) st.fingerEase = { ref: null, startAt: null };
       return st;
     }
 
@@ -3808,7 +3815,6 @@
       st.calibLocked = false;
       st.headTiltBase = null; // finger head follow: re-level at the next READY
       st.headRollBase = null;
-      st.tailBase = null; // finger tail: re-centre at the next READY
       st.tailLast = null;
       if (st.tailFilter) st.tailFilter.reset();
       st.headLast = null;
@@ -4600,6 +4606,11 @@
 
       if (allowSend) q.held = false;
       if (!allowSend) {
+        if (opts && opts.ease) {
+          opts.ease.ref = null; // before READY (countdown, reset, hands lost): the next READY holds the standing pose again
+          opts.ease.startAt = null;
+          opts.ease.loggedHold = false;
+        }
         holdCmdQueue(q);
         if (updateHud) {
           const hint =
@@ -4611,13 +4622,39 @@
       }
 
       if (readyCount < 4) {
+        if (opts && opts.ease) {
+          opts.ease.ref = null; // not ready: the next READY holds the standing pose again
+          opts.ease.startAt = null;
+          opts.ease.loggedHold = false;
+        }
         if (updateHud) statControlEl.textContent = t("expandMotion");
         return null;
       }
 
-      let values = liftMode
-        ? fingerLiftValues(activeProfile(), lifts)
-        : gaitValues(activeProfile(), angles.map((v, i) => v - B_BASE[i]));
+      let deltas = angles.map((v, i) => v - B_BASE[i]);
+      const ease = opts && opts.ease;
+      if (ease && !liftMode && trackers[0].freeEnd === "flex" && activeProfile().fingerReadyHold) {
+        // Finger Tracking start: standing pose until a finger moves, then ease into the mapping.
+        if (!ease.ref) {
+          ease.ref = angles.slice();
+          ease.refAt = now;
+        }
+        if (ease.startAt == null && fingerMovedFrom(ease.ref, angles, FINGER_EASE_MOVE_DEG)) {
+          ease.startAt = now;
+          const moved = angles.map((a, i) => Math.round(a - ease.ref[i]));
+          addConsoleMessage(
+            "Finger Tracking: easing in after " + Math.round(now - (ease.refAt || now)) + " ms; leg change from READY [LF RF RB LB] = " + moved.join(" "),
+            "warn"
+          );
+        }
+        const w = fingerEaseWeight(ease.startAt, now, FINGER_EASE_MS);
+        deltas = deltas.map((d) => d * w);
+      }
+      let values = liftMode ? fingerLiftValues(activeProfile(), lifts) : gaitValues(activeProfile(), deltas);
+      if (ease && ease.startAt == null && !ease.loggedHold) {
+        ease.loggedHold = true;
+        addConsoleMessage("Finger Tracking: holding at READY, joints " + activeProfile().jointIds.join(" ") + " = " + values.join(" "), "warn");
+      }
       const head = opts && opts.head;
       if (head) {
         // Finger mode head follow: pan/tilt joints come from the profile (Bittle: pan only).
@@ -5718,7 +5755,7 @@
       return st.headLast || null;
     }
 
-    /** Finger mode tail from the left thumb's spread, 1€-smoothed; base taken at READY; thumb lost → holds. */
+    /** Finger mode tail from the left thumb's spread: fixed thumb range from the profile, 1€-smoothed, output deadband; thumb lost → holds. */
     function fingerTailAngle(st, sample, now) {
       const tc = activeProfile().fingerTail;
       if (!tc) return null;
@@ -5726,9 +5763,12 @@
       const spread = sample.left ? thumbSpreadDeg(sample.left.world) : null; // 3D, not the flat image
       st.tailSpread = spread;
       if (ready && spread != null) {
-        if (st.tailBase == null) st.tailBase = spread; // thumb at READY = tail centred
-        if (!st.tailFilter) st.tailFilter = new OneEuroFilter(TAIL_FILTER.mincutoff, TAIL_FILTER.beta);
-        st.tailLast = st.tailFilter.filter(tailFromThumb(tc, spread, st.tailBase), now);
+        const raw = tailFromThumb(tc, spread);
+        if (raw != null) {
+          if (!st.tailFilter) st.tailFilter = new OneEuroFilter(TAIL_FILTER.mincutoff, TAIL_FILTER.beta);
+          const f = st.tailFilter.filter(raw, now);
+          if (st.tailLast == null || Math.abs(f - st.tailLast) >= (tc.deadband || 0)) st.tailLast = f;
+        }
       }
       return st.tailLast ?? null;
     }
@@ -6774,7 +6814,7 @@
         if (activeProfile().fingerTail) {
           lines.push(
             `  tail: ${tail != null ? tail.toFixed(0) : "—"}  (thumb ${st.tailSpread != null ? st.tailSpread.toFixed(0) : "—"}°` +
-              (st.tailBase != null ? `, centred ${st.tailBase.toFixed(0)}°)` : ")")
+              `, range ${activeProfile().fingerTail.thumbIn}→${activeProfile().fingerTail.thumbOut}°)`
           );
         }
         if (activeProfile().fingerHead) {
@@ -6792,6 +6832,7 @@
           trackers: st.trackers,
           angleFilters: st.angleFilters,
           liftStates: st.fingerLiftStates,
+          ease: st.fingerEase,
           now,
           queueKey,
           robotIds,
