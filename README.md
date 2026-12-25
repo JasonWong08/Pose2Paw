@@ -34,7 +34,7 @@ Made for crowded events, where several people in view confuse full-body tracking
 
 [![Two hands make V signs in front of a webcam: index fingers move Quaddle's front legs and middle fingers its back legs; then visitors at an event steer Quaddle along a cardboard box track](media/finger-tracking.gif)](https://youtu.be/kbk8TnLfSDU)
 
-**To start:** hold up both hands, palms to the camera, in a V sign (index and middle fingers up), and hold through 3-2-1. On robots with a head, face the camera too: the countdown waits until the app has found your head (unless **🙂 Head & tail** is off).
+**To start:** hold up both hands, palms to the camera, in a V sign (index and middle fingers up), and hold through 3-2-1. On robots with a head, face the camera too: the countdown waits until the app has found your head (unless **🙂 Head & tail** is off). On the Nybble and Bittle robots, after READY the robot keeps standing until you move a finger, then eases into following your fingers.
 
 **What moves what:**
 

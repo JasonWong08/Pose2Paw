@@ -5,6 +5,8 @@ import {
   ROBOT_PROFILES,
   clampToProfile,
   gaitValues,
+  fingerMovedFrom,
+  fingerEaseWeight,
   fingerLiftValues,
   FINGER_BEND_RANGES,
   FINGER_LIFT_HYSTERESIS,
@@ -768,4 +770,34 @@ test("Classic Nybble: same head and tail follow as Nybble Q (only the board and 
   assert.deepEqual(N.fingerHead, Q.fingerHead);
   assert.deepEqual(N.fingerTail, Q.fingerTail);
   assert.equal(headTailFollow({ pan: 5, tilt: 5 }, 30, false, N).tail, 0);
+});
+
+test("fingerEaseWeight: 0 until the fingers move, then 0 → 1 over ms", () => {
+  assert.equal(fingerEaseWeight(null, 5000, 600), 0);
+  assert.equal(fingerEaseWeight(1000, 1000, 600), 0);
+  assert.equal(fingerEaseWeight(1000, 1300, 600), 0.5);
+  assert.equal(fingerEaseWeight(1000, 1600, 600), 1);
+  assert.equal(fingerEaseWeight(1000, 9000, 600), 1);
+});
+
+test("fingerMovedFrom: any leg past the threshold counts", () => {
+  const ref = [-25, -25, -25, -25];
+  assert.equal(fingerMovedFrom(ref, [-20, -25, -25, -25], 8), false);
+  assert.equal(fingerMovedFrom(ref, [-25, -25, -17, -25], 8), true);
+  assert.equal(fingerMovedFrom(null, [0, 0, 0, 0], 8), false);
+});
+
+test("Finger Tracking at READY: Bittle X stays standing until a finger moves (round trip)", () => {
+  const BX = ROBOT_PROFILES.bittleX;
+  const straight = [-25, -25, -25, -25];
+  const w = fingerEaseWeight(null, 0, 600);
+  const pairs = decodeI(encodeCommand("I", jointPairs(BX, gaitValues(BX, straight.map((d) => d * w)))));
+  assert.deepEqual(pairs, [0, 0, 8, 30, 9, 30, 10, 30, 11, 30, 12, 30, 13, 30, 14, 30, 15, 30]);
+  const full = gaitValues(BX, straight.map((d) => d * fingerEaseWeight(0, 600, 600)));
+  assert.deepEqual(full, [0, 5, 5, 5, 5, 30, 30, 30, 30]); // after the ease: main's mapping
+});
+
+test("fingerReadyHold: Nybble and Bittle robots, not Quaddle", () => {
+  for (const id of ["nybbleQ", "nybble", "bittle", "bittleX", "bittleXArm"]) assert.equal(ROBOT_PROFILES[id].fingerReadyHold, true, id);
+  assert.equal(ROBOT_PROFILES.quaddle.fingerReadyHold, undefined);
 });
