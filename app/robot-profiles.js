@@ -62,6 +62,7 @@ export const ROBOT_PROFILES = {
     // finger: L-index → LF shoulder, R-index → RF, R-middle → RB, L-middle → LB. Knees hold.
     gaitJoints: [8, 9, 10, 11],
     gaitSigns: [1, 1, 1, 1], // flip one to -1 if that leg swings the wrong way (unverified on hardware)
+    fingerReadyHold: true, // Finger Tracking: stand at READY until a finger moves, then ease in (fingerEaseWeight)
     // Upper Body (OpenCat-Imitation) hidden 2026-12-23: unstable on hardware. Code kept; add "upper" back to show it.
     modes: ["finger", "fingerStep"],
     standCmd: { token: "k", params: ["up"], label: "kup" }, // standing pose (Instinct*.h `up`)
@@ -106,6 +107,7 @@ export const ROBOT_PROFILES = {
     // finger: L-index → LF shoulder, R-index → RF, R-middle → RB, L-middle → LB. Knees hold.
     gaitJoints: [8, 9, 10, 11],
     gaitSigns: [1, 1, 1, 1], // flip one to -1 if that leg swings the wrong way (unverified on hardware)
+    fingerReadyHold: true, // Finger Tracking: stand at READY until a finger moves, then ease in (fingerEaseWeight)
     // Upper Body (OpenCat-Imitation) hidden 2026-12-23: unstable on hardware. Code kept; add "upper" back to show it.
     modes: ["finger", "fingerStep"],
     standCmd: { token: "k", params: ["up"], label: "kup" }, // standing pose (Instinct*.h `up`)
@@ -139,6 +141,7 @@ export const ROBOT_PROFILES = {
     ],
     gaitJoints: [8, 9, 10, 11],
     gaitSigns: [1, 1, 1, 1], // unverified on hardware
+    fingerReadyHold: true, // Finger Tracking: stand at READY until a finger moves, then ease in (fingerEaseWeight)
     modes: ["finger", "fingerStep"],
     standCmd: { token: "k", params: ["up"], label: "kup" },
     imitation: null,
@@ -168,6 +171,7 @@ export const ROBOT_PROFILES = {
     ],
     gaitJoints: [8, 9, 10, 11],
     gaitSigns: [1, 1, 1, 1], // unverified on hardware
+    fingerReadyHold: true, // Finger Tracking: stand at READY until a finger moves, then ease in (fingerEaseWeight)
     modes: ["finger", "fingerStep"],
     standCmd: { token: "k", params: ["up"], label: "kup" },
     imitation: null,
@@ -297,6 +301,17 @@ export function gaitValues(profile, deltas) {
     v[profile.jointIds.indexOf(id)] += profile.gaitSigns[k] * deltas[k];
   });
   return clampToProfile(profile, v);
+}
+
+/** Finger Tracking start: true once any leg angle is at least deg away from the READY angles (ref). */
+export function fingerMovedFrom(ref, angles, deg) {
+  return !!ref && angles.some((a, i) => Math.abs(a - ref[i]) >= deg);
+}
+
+/** Finger Tracking start: 0 before the first finger move (startAt null), then linear 0 → 1 over ms. */
+export function fingerEaseWeight(startAt, now, ms) {
+  if (startAt == null) return 0;
+  return Math.min(1, Math.max(0, (now - startAt) / ms));
 }
 
 /**
