@@ -2,6 +2,8 @@
   "appTitle": "Controla un robot Petoi con las manos y el cuerpo",
   "trackModeAria": "Modo de seguimiento",
   "robotLabel": "Robot",
+  "robotMismatch": "⚠ El robot dice que es un {model}",
+  "robotMismatchUse": "Usar {model}",
   "modeElbow": "Seguimiento de codos y rodillas",
   "modeUpper": "Seguimiento del torso",
   "modeFinger": "Seguimiento de dedos",

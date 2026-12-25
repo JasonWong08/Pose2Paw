@@ -2,6 +2,8 @@
   "appTitle": "手と体でPetoiロボットを操作",
   "trackModeAria": "トラッキングモード",
   "robotLabel": "ロボット",
+  "robotMismatch": "⚠ ロボットは {model} だと応答しています",
+  "robotMismatchUse": "{model} を使う",
   "modeElbow": "ひじ＆ひざトラッキング",
   "modeUpper": "上半身トラッキング",
   "modeFinger": "指トラッキング",
