@@ -4566,6 +4566,11 @@
 
       if (allowSend) q.held = false;
       if (!allowSend) {
+        if (opts && opts.ease) {
+          opts.ease.ref = null; // before READY (countdown, reset, hands lost): the next READY holds the standing pose again
+          opts.ease.startAt = null;
+          opts.ease.loggedHold = false;
+        }
         holdCmdQueue(q);
         if (updateHud) {
           const hint =
@@ -4580,6 +4585,7 @@
         if (opts && opts.ease) {
           opts.ease.ref = null; // not ready: the next READY holds the standing pose again
           opts.ease.startAt = null;
+          opts.ease.loggedHold = false;
         }
         if (updateHud) statControlEl.textContent = t("expandMotion");
         return null;
@@ -4605,6 +4611,10 @@
         deltas = deltas.map((d) => d * w);
       }
       let values = liftMode ? fingerLiftValues(activeProfile(), lifts) : gaitValues(activeProfile(), deltas);
+      if (ease && ease.startAt == null && !ease.loggedHold) {
+        ease.loggedHold = true;
+        addConsoleMessage("Finger Tracking: holding at READY, joints " + activeProfile().jointIds.join(" ") + " = " + values.join(" "), "warn");
+      }
       const head = opts && opts.head;
       if (head) {
         // Finger mode head follow: pan/tilt joints come from the profile (Bittle: pan only).
