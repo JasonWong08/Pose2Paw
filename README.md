@@ -47,7 +47,7 @@ Made for crowded events, where several people in view confuse full-body tracking
 | Head: tilt toward a shoulder | — | head turns a little that way | head turns a little that way | arm turns a little that way |
 | Left thumb: out or tucked in | — | tail swings | — | — |
 
-Each hand drives the legs on its own side. Bend and straighten your fingers in rhythm and the robot walks, trots or bounds.
+Each hand drives the legs on its own side. Bend and straighten your fingers in rhythm and the robot walks, trots or bounds. On Quaddle a straight finger sends its leg to one end of its range; on the Nybble and Bittle robots a straight finger keeps the leg where it stands, and bending it swings the leg up to 50°.
 
 **Good to know:**
 - Your head's up/down and side tilt at READY count as level, and your thumb at READY as tail centred; left/right is measured from facing the camera. Get ready with your thumb halfway out so the tail can swing both ways.
