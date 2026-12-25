@@ -61,10 +61,7 @@ export const ROBOT_PROFILES = {
     ],
     // finger: L-index → LF shoulder, R-index → RF, R-middle → RB, L-middle → LB. Knees hold.
     gaitJoints: [8, 9, 10, 11],
-    // Back legs -1: Nybble's back legs bend toward the rear (neutral -30), Bittle's toward the front (+30), so a
-    // finger bend tucks every leg toward its own knee bend (Kai, 2026-12-24). Front legs: unverified on hardware.
-    gaitSigns: [1, 1, -1, -1],
-    fingerFromStand: true, // Finger Tracking: straight finger = standing pose, bend swings up to 50° (fingerFlexValues)
+    gaitSigns: [1, 1, 1, 1], // flip one to -1 if that leg swings the wrong way (unverified on hardware)
     // Upper Body (OpenCat-Imitation) hidden 2026-12-23: unstable on hardware. Code kept; add "upper" back to show it.
     modes: ["finger", "fingerStep"],
     standCmd: { token: "k", params: ["up"], label: "kup" }, // standing pose (Instinct*.h `up`)
@@ -108,10 +105,7 @@ export const ROBOT_PROFILES = {
     ],
     // finger: L-index → LF shoulder, R-index → RF, R-middle → RB, L-middle → LB. Knees hold.
     gaitJoints: [8, 9, 10, 11],
-    // Back legs -1: Nybble's back legs bend toward the rear (neutral -30), Bittle's toward the front (+30), so a
-    // finger bend tucks every leg toward its own knee bend (Kai, 2026-12-24). Front legs: unverified on hardware.
-    gaitSigns: [1, 1, -1, -1],
-    fingerFromStand: true, // Finger Tracking: straight finger = standing pose, bend swings up to 50° (fingerFlexValues)
+    gaitSigns: [1, 1, 1, 1], // flip one to -1 if that leg swings the wrong way (unverified on hardware)
     // Upper Body (OpenCat-Imitation) hidden 2026-12-23: unstable on hardware. Code kept; add "upper" back to show it.
     modes: ["finger", "fingerStep"],
     standCmd: { token: "k", params: ["up"], label: "kup" }, // standing pose (Instinct*.h `up`)
@@ -145,7 +139,6 @@ export const ROBOT_PROFILES = {
     ],
     gaitJoints: [8, 9, 10, 11],
     gaitSigns: [1, 1, 1, 1], // unverified on hardware
-    fingerFromStand: true, // Finger Tracking: straight finger = standing pose, bend swings up to 50° (fingerFlexValues)
     modes: ["finger", "fingerStep"],
     standCmd: { token: "k", params: ["up"], label: "kup" },
     imitation: null,
@@ -175,7 +168,6 @@ export const ROBOT_PROFILES = {
     ],
     gaitJoints: [8, 9, 10, 11],
     gaitSigns: [1, 1, 1, 1], // unverified on hardware
-    fingerFromStand: true, // Finger Tracking: straight finger = standing pose, bend swings up to 50° (fingerFlexValues)
     modes: ["finger", "fingerStep"],
     standCmd: { token: "k", params: ["up"], label: "kup" },
     imitation: null,
@@ -305,15 +297,6 @@ export function gaitValues(profile, deltas) {
     v[profile.jointIds.indexOf(id)] += profile.gaitSigns[k] * deltas[k];
   });
   return clampToProfile(profile, v);
-}
-
-/**
- * Finger Tracking deltas → joint values. deltas as for gaitValues: −range = straight finger,
- * +range = full bend. Profiles with fingerFromStand (Nybble, Bittle): straight holds the
- * standing pose and a full bend adds 2×range, one way only. Others (Quaddle): gaitValues.
- */
-export function fingerFlexValues(profile, deltas, range) {
-  return gaitValues(profile, profile.fingerFromStand ? deltas.map((d) => d + range) : deltas);
 }
 
 /**

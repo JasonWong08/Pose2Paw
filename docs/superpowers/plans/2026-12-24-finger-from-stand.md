@@ -130,6 +130,6 @@ Add to `nybbleQ`, `nybble`, `bittle` and `bittleX`, next to `gaitSigns`:
 - Bittle X: stays standing at READY with fingers straight; each finger bend moves its leg.
 - Nybble Q: same; Kai has used Finger Tracking there, so the feel changes (range now starts at standing).
 
-## Amendment (2026-12-24, approved by Kai)
+## Dropped (2026-12-24, Kai)
 
-The Nybble family's back legs bend toward the rear end; Bittle's bend toward the front (Kai). Matching the firmware's standing angles (Nybble back −30, Bittle back +30), `nybbleQ` and `nybble` get `gaitSigns: [1, 1, -1, -1]`, so a full bend takes the back shoulders −30 → −80 (the limit on both firmwares) instead of −30 → +20. Nybble Q full bend: `0 0 80 80 -80 -80 30 30 -30 -30`.
+Tested on Nybble Q and Bittle X: both walk unstably and lose balance with the one-way 0..+50° swing (main's even ±25° swing walked well). The mapping change and the Nybble back-leg flip are reverted. The READY drop is handled instead by holding the standing pose until the fingers move: see `2026-12-24-finger-ready-hold.md`.

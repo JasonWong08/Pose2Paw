@@ -1626,7 +1626,6 @@
     import {
       ROBOT_PROFILES,
       gaitValues,
-      fingerFlexValues,
       fingerLiftValues,
       fallbackMode,
       jointPairs,
@@ -4575,12 +4574,9 @@
         return null;
       }
 
-      const deltas = angles.map((v, i) => v - B_BASE[i]);
       let values = liftMode
         ? fingerLiftValues(activeProfile(), lifts)
-        : trackers[0].freeEnd === "flex" // Finger Tracking
-          ? fingerFlexValues(activeProfile(), deltas, ANGLE_RANGE)
-          : gaitValues(activeProfile(), deltas);
+        : gaitValues(activeProfile(), angles.map((v, i) => v - B_BASE[i]));
       const head = opts && opts.head;
       if (head) {
         // Finger mode head follow: pan/tilt joints come from the profile (Bittle: pan only).
