@@ -120,3 +120,7 @@ test("fingerReadyHold: Nybble and Bittle robots, not Quaddle", () => {
 1. Bittle X: READY with straight fingers → stays standing. Bend one finger → within about half a second the legs follow; walking feels like main.
 2. Same on Nybble Q; walking unchanged from main once started.
 3. Quaddle: unchanged from main (drops to b − 25 at READY as before).
+
+## Amendment (2026-12-24, Bittle X test)
+
+`FINGER_EASE_MOVE_DEG` 8 → 20: with 8, a still hand's drift (right back leg +8 after 2.5 s) started the ease and the robot crouched. The console now logs when the ease starts and each leg's change from READY.

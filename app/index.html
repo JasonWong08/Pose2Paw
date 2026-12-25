@@ -1765,7 +1765,7 @@
     /** Usable angle range around baseline: [b - RANGE, b + RANGE]. */
     const ANGLE_RANGE = 25;
     /** Finger Tracking start (profile.fingerReadyHold): stand until a leg angle moves this far from READY, then ease in. */
-    const FINGER_EASE_MOVE_DEG = 8;
+    const FINGER_EASE_MOVE_DEG = 20; // 8 started on a still hand's drift (Bittle X, 2026-12-24 18:20: RB +8 after 2.5 s)
     const FINGER_EASE_MS = 600;
     /** Minimum pitch span (degrees) before mapping is considered valid. */
     const MIN_PCT_SPAN = 3;
@@ -4589,8 +4589,18 @@
       const ease = opts && opts.ease;
       if (ease && !liftMode && trackers[0].freeEnd === "flex" && activeProfile().fingerReadyHold) {
         // Finger Tracking start: standing pose until a finger moves, then ease into the mapping.
-        if (!ease.ref) ease.ref = angles.slice();
-        if (ease.startAt == null && fingerMovedFrom(ease.ref, angles, FINGER_EASE_MOVE_DEG)) ease.startAt = now;
+        if (!ease.ref) {
+          ease.ref = angles.slice();
+          ease.refAt = now;
+        }
+        if (ease.startAt == null && fingerMovedFrom(ease.ref, angles, FINGER_EASE_MOVE_DEG)) {
+          ease.startAt = now;
+          const moved = angles.map((a, i) => Math.round(a - ease.ref[i]));
+          addConsoleMessage(
+            "Finger Tracking: easing in after " + Math.round(now - (ease.refAt || now)) + " ms; leg change from READY [LF RF RB LB] = " + moved.join(" "),
+            "warn"
+          );
+        }
         const w = fingerEaseWeight(ease.startAt, now, FINGER_EASE_MS);
         deltas = deltas.map((d) => d * w);
       }
