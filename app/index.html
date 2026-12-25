@@ -1646,6 +1646,7 @@
       encodeCommand,
       splitIFrame,
       profileIdFromReply,
+      robotLineAction,
       robotMismatch,
       neckAngles,
       shoulderAngle,
@@ -5233,6 +5234,20 @@
     }
 
     const transport = new RobotTransport();
+    /** Keep gyro reactions and random mode off all session: answer the robot's G and Z (robotLineAction). */
+    let lastLineActionAt = 0;
+    transport.onLine = (line) => {
+      const action = robotProfileKnown ? robotLineAction(activeProfile(), line) : null;
+      if (!action || !transport.isConnected()) return;
+      const now = performance.now();
+      if (now - lastLineActionAt < 500) return; // one answer per burst
+      lastLineActionAt = now;
+      const c = action === "gyroOff" ? activeProfile().gyroOffCmd : activeProfile().randomOffCmd;
+      transport
+        .send(c.text || encodeCommand(c.token, c.params), { addNewline: true, logConsole: false, logSerial: false })
+        .then(() => addConsoleMessage((action === "gyroOff" ? "Gyro came back on; sent " : "Random mode came on; sent ") + c.label, "warn"))
+        .catch(() => {});
+    };
 
     async function openSerialPort() {
       addConsoleMessage(t("usbPickHint"), "warn");

@@ -20,6 +20,7 @@ import {
   stepFingerDirectionLift,
   jointPairs,
   encodeCommand,
+  robotLineAction,
   splitIFrame,
   profileIdFromReply,
   robotMismatch,
@@ -231,7 +232,7 @@ const asCommand = (bytes) => "bytes:" + JSON.stringify(Array.from(bytes));
 
 test("Nybble Q turns gyro balance off on connect (gb sets it; it is not a toggle)", () => {
   // Same expression the page sends (index.html initCmds map).
-  assert.deepEqual(NQ.initCmds.map((c) => c.text || encodeCommand(c.token, c.params)), ["gb", "Xu"]);
+  assert.deepEqual(NQ.initCmds.map((c) => c.text || encodeCommand(c.token, c.params)), ["gb", "Xu", "z"]);
 });
 
 test("splitIFrame: a 22-byte Nybble Q frame becomes frames of at most 20 bytes, every joint kept", () => {
@@ -771,6 +772,34 @@ test("Classic Nybble: same head and tail follow as Nybble Q (only the board and 
   assert.deepEqual(N.fingerHead, Q.fingerHead);
   assert.deepEqual(N.fingerTail, Q.fingerTail);
   assert.equal(headTailFollow({ pan: 5, tilt: 5 }, 30, false, N).tail, 0);
+});
+
+test("robotLineAction: G (gyro back on after a rest) asks for gb again", () => {
+  for (const id of ["quaddle", "nybbleQ", "bittleX", "bittleXArm"]) {
+    assert.equal(robotLineAction(ROBOT_PROFILES[id], "G"), "gyroOff", id);
+    assert.equal(robotLineAction(ROBOT_PROFILES[id], " G\r"), "gyroOff", id);
+  }
+});
+
+test("robotLineAction: Z (random mode now on) asks for z on the OpenCatEsp32 robots", () => {
+  for (const id of ["nybbleQ", "bittleX", "bittleXArm"]) assert.equal(robotLineAction(ROBOT_PROFILES[id], "Z"), "randomOff", id);
+  assert.equal(robotLineAction(ROBOT_PROFILES.quaddle, "Z"), null); // Quaddle's z1 is a separate question
+});
+
+test("robotLineAction: other lines and NyBoard robots do nothing", () => {
+  for (const line of ["g", "z", "Petoi Nybble QpG", "MCU: 7.03 -9.07 30.00 -59.2 0.9 1.6knock", "kup", ""]) {
+    assert.equal(robotLineAction(NQ, line), null, line);
+  }
+  assert.equal(robotLineAction(ROBOT_PROFILES.nybble, "G"), null);
+  assert.equal(robotLineAction(ROBOT_PROFILES.bittle, "Z"), null);
+});
+
+test("OpenCatEsp32 robots end setup with one z (random mode probe), sent as ASCII", () => {
+  for (const id of ["nybbleQ", "bittleX", "bittleXArm"]) {
+    const last = ROBOT_PROFILES[id].initCmds.at(-1);
+    assert.equal(last.label, "z", id);
+    assert.equal(last.text || encodeCommand(last.token, last.params), "z", id);
+  }
 });
 
 test("robotMismatch: warns only when the robot's answer and the menu differ", () => {
