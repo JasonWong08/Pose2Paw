@@ -5,6 +5,8 @@ import {
   ROBOT_PROFILES,
   clampToProfile,
   gaitValues,
+  fingerMovedFrom,
+  fingerEaseWeight,
   fingerLiftValues,
   FINGER_BEND_RANGES,
   FINGER_LIFT_HYSTERESIS,
@@ -21,6 +23,7 @@ import {
   robotLineAction,
   splitIFrame,
   profileIdFromReply,
+  robotMismatch,
   neckAngles,
   shoulderAngle,
   elbowAngle,
@@ -39,6 +42,7 @@ import {
   applyFingerHead,
   thumbSpreadDeg,
   tailFromThumb,
+  validThumbRange,
 } from "../app/robot-profiles.js";
 
 const Q = ROBOT_PROFILES.quaddle;
@@ -672,13 +676,42 @@ test("thumbSpreadDeg uses z when given (3D world landmarks)", () => {
   assert.ok(Math.abs(thumbSpreadDeg(p) - 90) < 1e-9);
 });
 
-test("tailFromThumb: inside the deadzone → 0; beyond it, gain; clamp to ±range", () => {
-  assert.equal(tailFromThumb(TC, 40, 40), 0);
-  assert.equal(tailFromThumb(TC, 40 + TC.deadzone, 40), 0);
-  assert.equal(tailFromThumb(TC, 50 + TC.deadzone, 40), TC.tailSign * TC.gain * 10);
-  assert.equal(tailFromThumb(TC, 30 - TC.deadzone, 40), -TC.tailSign * TC.gain * 10);
-  assert.equal(tailFromThumb(TC, 140, 40), TC.tailSign * TC.range);
-  assert.equal(tailFromThumb(TC, -100, 40), -TC.tailSign * TC.range);
+test("tailFromThumb: thumbIn → −range, thumbOut → +range, midpoint → 0, clamped, × tailSign", () => {
+  const cfg = { thumbIn: 20, thumbOut: 60, range: 60, tailSign: 1 };
+  assert.equal(tailFromThumb(cfg, 40), 0);
+  assert.equal(tailFromThumb(cfg, 20), -60);
+  assert.equal(tailFromThumb(cfg, 60), 60);
+  assert.equal(tailFromThumb(cfg, 0), -60); // past tucked: clamped
+  assert.equal(tailFromThumb(cfg, 95), 60); // past out: clamped
+  assert.ok(Math.abs(tailFromThumb(cfg, 50) - 30) < 1e-9); // linear
+  assert.equal(tailFromThumb({ ...cfg, tailSign: -1 }, 60), -60);
+  assert.equal(tailFromThumb(cfg, null), null);
+  assert.equal(tailFromThumb(cfg, NaN), null);
+});
+
+test("tailFromThumb: a thumb whose spread falls as it opens (thumbIn > thumbOut) still maps tucked → −range", () => {
+  const cfg = { thumbIn: 70, thumbOut: 30, range: 60, tailSign: 1 };
+  assert.equal(tailFromThumb(cfg, 70), -60);
+  assert.equal(tailFromThumb(cfg, 30), 60);
+  assert.equal(tailFromThumb(cfg, 50), 0);
+});
+
+test("tailFromThumb: Kai's measured holds reach the ends (tucked 18–35°, out 61–66°)", () => {
+  for (const s of [18, 21, 32, 35]) assert.equal(tailFromThumb(TC, s), -TC.tailSign * TC.range, `tucked ${s}`);
+  for (const s of [61, 62, 64, 66]) assert.equal(tailFromThumb(TC, s), TC.tailSign * TC.range, `out ${s}`);
+});
+
+test("validThumbRange: needs a positive width of at least 10° and finite numbers", () => {
+  assert.equal(validThumbRange({ thumbIn: 20, thumbOut: 60 }), true);
+  assert.equal(validThumbRange({ thumbIn: 60, thumbOut: 20 }), true);
+  assert.equal(validThumbRange({ thumbIn: 40, thumbOut: 45 }), false);
+  assert.equal(validThumbRange({ thumbIn: 40, thumbOut: 40 }), false);
+  assert.equal(validThumbRange({ thumbIn: NaN, thumbOut: 40 }), false);
+});
+
+test("Nybble Q fingerTail has a valid thumb range and stays inside the tail joint's ±120°", () => {
+  assert.ok(validThumbRange(TC));
+  assert.ok(TC.range > 0 && TC.range <= 120);
 });
 
 test("finger I command carries the tail as an extra 2, angle pair (round trip through the encoder)", () => {
@@ -767,4 +800,47 @@ test("OpenCatEsp32 robots end setup with one z (random mode probe), sent as ASCI
     assert.equal(last.label, "z", id);
     assert.equal(last.text || encodeCommand(last.token, last.params), "z", id);
   }
+});
+
+test("robotMismatch: warns only when the robot's answer and the menu differ", () => {
+  assert.equal(robotMismatch("bittle", "bittleX"), "bittleX");
+  assert.equal(robotMismatch("bittleX", "bittleXArm"), "bittleXArm");
+  assert.equal(robotMismatch("bittleX", "bittleX"), null);
+  assert.equal(robotMismatch("bittle", null), null); // not asked, or no answer
+  assert.equal(robotMismatch("bittle", "nope"), null); // unknown id
+});
+
+test("robotMismatch: a real ? reply round-trips to the warning", () => {
+  const detected = profileIdFromReply("Bittle X\r\n");
+  assert.equal(robotMismatch("quaddle", detected), "bittleX");
+});
+
+test("fingerEaseWeight: 0 until the fingers move, then 0 → 1 over ms", () => {
+  assert.equal(fingerEaseWeight(null, 5000, 600), 0);
+  assert.equal(fingerEaseWeight(1000, 1000, 600), 0);
+  assert.equal(fingerEaseWeight(1000, 1300, 600), 0.5);
+  assert.equal(fingerEaseWeight(1000, 1600, 600), 1);
+  assert.equal(fingerEaseWeight(1000, 9000, 600), 1);
+});
+
+test("fingerMovedFrom: any leg past the threshold counts", () => {
+  const ref = [-25, -25, -25, -25];
+  assert.equal(fingerMovedFrom(ref, [-20, -25, -25, -25], 8), false);
+  assert.equal(fingerMovedFrom(ref, [-25, -25, -17, -25], 8), true);
+  assert.equal(fingerMovedFrom(null, [0, 0, 0, 0], 8), false);
+});
+
+test("Finger Tracking at READY: Bittle X stays standing until a finger moves (round trip)", () => {
+  const BX = ROBOT_PROFILES.bittleX;
+  const straight = [-25, -25, -25, -25];
+  const w = fingerEaseWeight(null, 0, 600);
+  const pairs = decodeI(encodeCommand("I", jointPairs(BX, gaitValues(BX, straight.map((d) => d * w)))));
+  assert.deepEqual(pairs, [0, 0, 8, 30, 9, 30, 10, 30, 11, 30, 12, 30, 13, 30, 14, 30, 15, 30]);
+  const full = gaitValues(BX, straight.map((d) => d * fingerEaseWeight(0, 600, 600)));
+  assert.deepEqual(full, [0, 5, 5, 5, 5, 30, 30, 30, 30]); // after the ease: main's mapping
+});
+
+test("fingerReadyHold: Nybble and Bittle robots, not Quaddle", () => {
+  for (const id of ["nybbleQ", "nybble", "bittle", "bittleX", "bittleXArm"]) assert.equal(ROBOT_PROFILES[id].fingerReadyHold, true, id);
+  assert.equal(ROBOT_PROFILES.quaddle.fingerReadyHold, undefined);
 });

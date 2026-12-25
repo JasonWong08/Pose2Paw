@@ -34,7 +34,7 @@ Made for crowded events, where several people in view confuse full-body tracking
 
 [![Two hands make V signs in front of a webcam: index fingers move Quaddle's front legs and middle fingers its back legs; then visitors at an event steer Quaddle along a cardboard box track](media/finger-tracking.gif)](https://youtu.be/kbk8TnLfSDU)
 
-**To start:** hold up both hands, palms to the camera, in a V sign (index and middle fingers up), and hold through 3-2-1. On robots with a head, face the camera too: the countdown waits until the app has found your head (unless **🙂 Head & tail** is off).
+**To start:** hold up both hands, palms to the camera, in a V sign (index and middle fingers up), and hold through 3-2-1. On robots with a head, face the camera too: the countdown waits until the app has found your head (unless **🙂 Head & tail** is off). On the Nybble and Bittle robots, after READY the robot keeps standing until you move a finger, then eases into following your fingers.
 
 **What moves what:**
 
@@ -50,7 +50,7 @@ Made for crowded events, where several people in view confuse full-body tracking
 Each hand drives the legs on its own side. Bend and straighten your fingers in rhythm and the robot walks, trots or bounds.
 
 **Good to know:**
-- Your head's up/down and side tilt at READY count as level, and your thumb at READY as tail centred; left/right is measured from facing the camera. Get ready with your thumb halfway out so the tail can swing both ways.
+- Your head's up/down and side tilt at READY count as level; left/right is measured from facing the camera. Tuck your left thumb in to swing the tail fully one way and spread it out for the other; halfway centres it.
 - The robot's head moves like your reflection.
 - On screen, the app marks your head with a line between your ears and a ring on your nose, and colours your left thumb orange.
 - If your face or thumb drops out of view, the head or tail holds still; your fingers keep driving the legs.
@@ -112,7 +112,7 @@ If Safari shows *HTTPS-Only* / `WebKitErrorDomain:305`, switch to Chrome, or tur
 | USB (most reliable) | Plug a USB cable into the robot's USB port, then click **USB** in the top bar (or **🔌 Connect USB** in the Serial Monitor). In Chrome's list pick **USB Single Serial**; on a Mac it may be listed twice: pick the one without `modem` in its name (`cu.wchusbserial…`) | Also used for setup: query the robot's IP, send Wi-Fi credentials, send manual commands. |
 | Wi-Fi | Type the IP in **Robot IP** and click **Wi-Fi Connect**. First time: with USB plugged in, Wi-Fi Connect asks the robot for its IP; if nothing connects, the Wi-Fi Connect dialog opens (**Connect WiFi** sends your network name and password, **Query IP**, **Connect IP**) | Needs a 2.4 GHz network. Pose control over WebSocket. Previously used IPs reconnect automatically. |
 
-After connecting, check the **Robot** menu. On USB and Bluetooth the app asks the robot which model it is and picks it in the menu. Over Wi-Fi, or if the robot doesn't answer, pick your robot there yourself; on your first visit the app sends no setup commands until you do. The app also sets up some robots on connect: Nybble Q, Bittle X and Quaddle get gyro balancing off (`gb`), and Nybble Q's ultrasonic module is turned off (`Xu`, which the robot remembers). Nybble Q, Bittle X and Bittle X+Arm also get one `z`, to make sure random mode (random tricks) is off. During a session, if the robot turns balancing back on by itself (it does after resting) the app sends `gb` again, and if random mode comes on it sends `z`. This works over USB and Bluetooth, where the app reads the robot's replies.
+After connecting, check the **Robot** menu. On USB and Bluetooth the app asks the robot which model it is and picks it in the menu. If you then pick a different robot, a ⚠ warning appears next to the menu, with a button to switch back. Over Wi-Fi, or if the robot doesn't answer, pick your robot there yourself; on your first visit the app sends no setup commands until you do. The app also sets up some robots on connect: Nybble Q, Bittle X and Quaddle get gyro balancing off (`gb`), and Nybble Q's ultrasonic module is turned off (`Xu`, which the robot remembers). Nybble Q, Bittle X and Bittle X+Arm also get one `z`, to make sure random mode (random tricks) is off. During a session, if the robot turns balancing back on by itself (it does after resting) the app sends `gb` again, and if random mode comes on it sends `z`. This works over USB and Bluetooth, where the app reads the robot's replies.
 
 ## Troubleshooting
 
@@ -173,7 +173,7 @@ Physical AI is AI that perceives the real world and acts in it through a body. H
   standCmd: { token: "k", params: ["up"], label: "kup" }, // sent by 🧍 Stand
   imitation: { headTiltOffset, backShoulder, backKneeBase, backKneeSpineDiv } | null,
   fingerHead: { panJoint, tiltJoint, panGain, rollGain, tiltGain, panSign, tiltSign, visMin }, // optional: Finger mode head follow; tiltJoint null = pan only
-  fingerTail: { joint, gain, range, deadzone, tailSign },                // optional: Finger mode left thumb → tail
+  fingerTail: { joint, thumbIn, thumbOut, range, deadband, tailSign },   // optional: Finger mode left thumb → tail
   initCmds: [{ token, params, label, text }], // sent after connect; text = send this string as is (for tokens encodeCommand would send as binary)
 }
 ```

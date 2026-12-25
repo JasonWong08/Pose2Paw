@@ -63,6 +63,7 @@ export const ROBOT_PROFILES = {
     // finger: L-index → LF shoulder, R-index → RF, R-middle → RB, L-middle → LB. Knees hold.
     gaitJoints: [8, 9, 10, 11],
     gaitSigns: [1, 1, 1, 1], // flip one to -1 if that leg swings the wrong way (unverified on hardware)
+    fingerReadyHold: true, // Finger Tracking: stand at READY until a finger moves, then ease in (fingerEaseWeight)
     // Upper Body (OpenCat-Imitation) hidden 2026-12-23: unstable on hardware. Code kept; add "upper" back to show it.
     modes: ["finger", "fingerStep"],
     standCmd: { token: "k", params: ["up"], label: "kup" }, // standing pose (Instinct*.h `up`)
@@ -80,9 +81,11 @@ export const ROBOT_PROFILES = {
       { 10: -59, 14: -14 }, // frame 6 (back neutral -30; -59 is forward)
       { 11: -59, 15: -14 }, // frame 61
     ],
-    // Finger mode: the left thumb's spread swings the tail (joint 2, firmware ±120°). Gain and sign unverified.
-    // deadzone: thumb changes under this many degrees are ignored (moving the other fingers nudges the thumb).
-    fingerTail: { joint: 2, gain: 2, range: 60, deadzone: 8, tailSign: 1 },
+    // Finger mode: the left thumb swings the tail (joint 2, firmware ±120°). thumbIn/thumbOut: 3D spread
+    // (thumbSpreadDeg) tucked / out, measured on Kai's hand 2026-12-24 (tucked 18–35°, out 61–66°), so every
+    // tucked reading is the full swing one way and out the other; ~47° centred. deadband: tail degrees the
+    // output must move before it changes (finger nudges). tailSign unverified: flip it if the side is wrong (Mirror on).
+    fingerTail: { joint: 2, thumbIn: 35, thumbOut: 60, range: 60, deadband: 4, tailSign: 1 },
     // gb turns the IMU reactions off (pushed → wkF/bkF, knocked → knock); a bare g would toggle.
     // z last: random mode may be on from before this connect (it is not saved; something sent z since boot).
     initCmds: [
@@ -111,6 +114,7 @@ export const ROBOT_PROFILES = {
     // finger: L-index → LF shoulder, R-index → RF, R-middle → RB, L-middle → LB. Knees hold.
     gaitJoints: [8, 9, 10, 11],
     gaitSigns: [1, 1, 1, 1], // flip one to -1 if that leg swings the wrong way (unverified on hardware)
+    fingerReadyHold: true, // Finger Tracking: stand at READY until a finger moves, then ease in (fingerEaseWeight)
     // Upper Body (OpenCat-Imitation) hidden 2026-12-23: unstable on hardware. Code kept; add "upper" back to show it.
     modes: ["finger", "fingerStep"],
     standCmd: { token: "k", params: ["up"], label: "kup" }, // standing pose (Instinct*.h `up`)
@@ -119,7 +123,7 @@ export const ROBOT_PROFILES = {
     gyroToggle: "G", // Upper Body sits up with gyro balance off: G toggles, the reply says the new state
     // Finger mode: head (joints 0, 1) and tail (joint 2) as on Nybble Q: same robot, other board and servos.
     fingerHead: { panJoint: 0, tiltJoint: 1, panGain: 60, rollGain: 1, tiltGain: 120, panSign: 1, tiltSign: -1, visMin: 0.5 },
-    fingerTail: { joint: 2, gain: 2, range: 60, deadzone: 8, tailSign: 1 },
+    fingerTail: { joint: 2, thumbIn: 35, thumbOut: 60, range: 60, deadband: 4, tailSign: 1 },
     // Finger mode lifts: forward high-step pose (knee from wkF highest-foot frame).
     // Front shoulders (neutral +30) mirror forward to 0; back shoulders have neutral -30
     // and wkF -59 is already forward, so keep -59. InstinctNybble.h, 44 frames.
@@ -144,6 +148,7 @@ export const ROBOT_PROFILES = {
     ],
     gaitJoints: [8, 9, 10, 11],
     gaitSigns: [1, 1, 1, 1], // unverified on hardware
+    fingerReadyHold: true, // Finger Tracking: stand at READY until a finger moves, then ease in (fingerEaseWeight)
     modes: ["finger", "fingerStep"],
     standCmd: { token: "k", params: ["up"], label: "kup" },
     imitation: null,
@@ -173,6 +178,7 @@ export const ROBOT_PROFILES = {
     ],
     gaitJoints: [8, 9, 10, 11],
     gaitSigns: [1, 1, 1, 1], // unverified on hardware
+    fingerReadyHold: true, // Finger Tracking: stand at READY until a finger moves, then ease in (fingerEaseWeight)
     modes: ["finger", "fingerStep"],
     standCmd: { token: "k", params: ["up"], label: "kup" },
     imitation: null,
@@ -310,6 +316,17 @@ export function gaitValues(profile, deltas) {
   return clampToProfile(profile, v);
 }
 
+/** Finger Tracking start: true once any leg angle is at least deg away from the READY angles (ref). */
+export function fingerMovedFrom(ref, angles, deg) {
+  return !!ref && angles.some((a, i) => Math.abs(a - ref[i]) >= deg);
+}
+
+/** Finger Tracking start: 0 before the first finger move (startAt null), then linear 0 → 1 over ms. */
+export function fingerEaseWeight(startAt, now, ms) {
+  if (startAt == null) return 0;
+  return Math.min(1, Math.max(0, (now - startAt) / ms));
+}
+
 /**
  * Finger-mode leg states: lifts = [LF, RF, RB, LB], each 0/false = ground (neutral)
  * or 1/true = walking max-lift pose. Each leg's profile.fingerLift entry maps joint id →
@@ -417,6 +434,12 @@ export function robotLineAction(profile, line) {
   if (s === "G" && profile.gyroOffCmd) return "gyroOff";
   if (s === "Z" && profile.randomOffCmd) return "randomOff";
   return null;
+}
+
+/** The robot's own answer (detectedId) vs the Robot menu (selectedId): the detected id when they differ, else null. */
+export function robotMismatch(selectedId, detectedId) {
+  if (!detectedId || !ROBOT_PROFILES[detectedId] || detectedId === selectedId) return null;
+  return detectedId;
 }
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -675,10 +698,15 @@ export function stepFingerDirectionLift(
   return confirmFingerLiftState(prevState, desired, count, cfg.confirmFrames);
 }
 
-/** Tail angle from thumb spread: (spread − base, minus the deadzone) × gain, clamped to ±range. base = spread at READY. */
-export function tailFromThumb(cfg, spread, base) {
-  const d = spread - base;
-  const past = Math.sign(d) * Math.max(0, Math.abs(d) - (cfg.deadzone || 0));
-  const v = cfg.tailSign * past * cfg.gain;
-  return Math.max(-cfg.range, Math.min(cfg.range, v));
+/** A usable thumb interval: finite ends at least 10° apart (either order). */
+export function validThumbRange(cfg) {
+  return !!cfg && Number.isFinite(cfg.thumbIn) && Number.isFinite(cfg.thumbOut)
+    && Math.abs(cfg.thumbOut - cfg.thumbIn) >= 10;
+}
+
+/** Tail angle from thumb spread: thumbIn (tucked) → −range, thumbOut (out) → +range, linear, clamped; × tailSign. */
+export function tailFromThumb(cfg, spread) {
+  if (spread == null || Number.isNaN(spread) || !validThumbRange(cfg)) return null;
+  const t = Math.max(0, Math.min(1, (spread - cfg.thumbIn) / (cfg.thumbOut - cfg.thumbIn)));
+  return cfg.tailSign * (t * 2 - 1) * cfg.range;
 }
