@@ -47,6 +47,7 @@ export const ROBOT_PROFILES = {
       { token: "z", params: ["1"], label: "z1" },
       { token: "g", params: ["b"], label: "gb" },
     ],
+    gyroOffCmd: { token: "g", params: ["b"], label: "gb" }, // sent again whenever the robot prints G (robotLineAction)
   },
   nybbleQ: {
     id: "nybbleQ",
@@ -83,14 +84,18 @@ export const ROBOT_PROFILES = {
     // deadzone: thumb changes under this many degrees are ignored (moving the other fingers nudges the thumb).
     fingerTail: { joint: 2, gain: 2, range: 60, deadzone: 8, tailSign: 1 },
     // gb turns the IMU reactions off (pushed → wkF/bkF, knocked → knock); a bare g would toggle.
-    // No z: it toggles random mind, which is off by default.
+    // z last: random mode may be on from before this connect (it is not saved; something sent z since boot).
     initCmds: [
       { token: "g", params: ["b"], label: "gb" },
       // Ultrasonic module off only (OpenCatEsp32 moduleManager: lowercase = close that module; saved to flash).
       // Plain text: encodeCommand would send uppercase X as binary, turning "u" into byte 0.
       { token: "X", params: [], text: "Xu", label: "Xu" },
+      // Random mode probe: z toggles it and replies z (now off) or Z (now on: the app sends z again, robotLineAction).
+      { token: "z", params: [], label: "z" },
     ],
-    gyroOffCmd: { token: "g", params: ["b"], label: "gb" }, // also sent before the Upper Body sit-up
+    // Also sent before the Upper Body sit-up, and whenever the robot prints G (gyro back on after a rest).
+    gyroOffCmd: { token: "g", params: ["b"], label: "gb" },
+    randomOffCmd: { token: "z", params: [], label: "z" }, // sent when the robot prints Z: random mode just came on
   },
   nybble: {
     id: "nybble",
@@ -171,7 +176,13 @@ export const ROBOT_PROFILES = {
     modes: ["finger", "fingerStep"],
     standCmd: { token: "k", params: ["up"], label: "kup" },
     imitation: null,
-    initCmds: [{ token: "g", params: ["b"], label: "gb" }],
+    initCmds: [
+      { token: "g", params: ["b"], label: "gb" },
+      // Random mode probe: z toggles it and replies z (now off) or Z (now on: the app sends z again, robotLineAction).
+      { token: "z", params: [], label: "z" },
+    ],
+    gyroOffCmd: { token: "g", params: ["b"], label: "gb" }, // sent again whenever the robot prints G (robotLineAction)
+    randomOffCmd: { token: "z", params: [], label: "z" }, // sent when the robot prints Z: random mode just came on
     // Finger mode: pan only (left/right).
     fingerHead: { panJoint: 0, tiltJoint: null, panGain: 60, rollGain: 1, tiltGain: 120, panSign: 1, tiltSign: 1, visMin: 0.5 },
     // Finger mode lifts: forward high-step pose (knee from wkF highest-foot frame,
@@ -394,6 +405,18 @@ export function profileFromBanner(text) {
     }
   }
   return best ? best.id : null;
+}
+
+/**
+ * One received serial line → what the app should send back (OpenCatEsp32 robots).
+ * "G": gyro balance came back on (the firmware does this after rest/calibration) → "gyroOff" (profile.gyroOffCmd).
+ * "Z": random mode is now on → "randomOff" (profile.randomOffCmd; z toggles it off). Else null.
+ */
+export function robotLineAction(profile, line) {
+  const s = String(line).trim();
+  if (s === "G" && profile.gyroOffCmd) return "gyroOff";
+  if (s === "Z" && profile.randomOffCmd) return "randomOff";
+  return null;
 }
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
