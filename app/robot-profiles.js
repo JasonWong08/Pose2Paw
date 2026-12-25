@@ -61,7 +61,9 @@ export const ROBOT_PROFILES = {
     ],
     // finger: L-index → LF shoulder, R-index → RF, R-middle → RB, L-middle → LB. Knees hold.
     gaitJoints: [8, 9, 10, 11],
-    gaitSigns: [1, 1, 1, 1], // flip one to -1 if that leg swings the wrong way (unverified on hardware)
+    // Back legs -1: Nybble's back legs bend toward the rear (neutral -30), Bittle's toward the front (+30), so a
+    // finger bend tucks every leg toward its own knee bend (Kai, 2026-12-24). Front legs: unverified on hardware.
+    gaitSigns: [1, 1, -1, -1],
     fingerFromStand: true, // Finger Tracking: straight finger = standing pose, bend swings up to 50° (fingerFlexValues)
     // Upper Body (OpenCat-Imitation) hidden 2026-12-23: unstable on hardware. Code kept; add "upper" back to show it.
     modes: ["finger", "fingerStep"],
@@ -106,7 +108,9 @@ export const ROBOT_PROFILES = {
     ],
     // finger: L-index → LF shoulder, R-index → RF, R-middle → RB, L-middle → LB. Knees hold.
     gaitJoints: [8, 9, 10, 11],
-    gaitSigns: [1, 1, 1, 1], // flip one to -1 if that leg swings the wrong way (unverified on hardware)
+    // Back legs -1: Nybble's back legs bend toward the rear (neutral -30), Bittle's toward the front (+30), so a
+    // finger bend tucks every leg toward its own knee bend (Kai, 2026-12-24). Front legs: unverified on hardware.
+    gaitSigns: [1, 1, -1, -1],
     fingerFromStand: true, // Finger Tracking: straight finger = standing pose, bend swings up to 50° (fingerFlexValues)
     // Upper Body (OpenCat-Imitation) hidden 2026-12-23: unstable on hardware. Code kept; add "upper" back to show it.
     modes: ["finger", "fingerStep"],

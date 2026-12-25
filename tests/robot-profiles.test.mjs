@@ -209,9 +209,9 @@ test("Nybble Q clamp respects int8 where the firmware limit is wider", () => {
     [0, 0, -125, -125, 125, 125, 0, 0, 0, 0]);
 });
 
-test("Nybble Q finger deltas move the four shoulders from balance; knees and head hold", () => {
+test("Nybble Q finger deltas move the four shoulders from balance; knees and head hold (back legs mirrored)", () => {
   // [L-index, R-index, R-middle, L-middle] → shoulders 8, 9, 10, 11
-  assert.deepEqual(gaitValues(NQ, [10, -10, 5, -5]), [0, 0, 40, 20, -25, -35, 30, 30, -30, -30]);
+  assert.deepEqual(gaitValues(NQ, [10, -10, 5, -5]), [0, 0, 40, 20, -35, -25, 30, 30, -30, -30]);
 });
 
 test("gaitSigns flips one leg's swing", () => {
@@ -273,7 +273,7 @@ test("Nybble clamps to its own firmware limits", () => {
 });
 
 test("Nybble finger deltas move the four shoulders from balance; knees and head hold", () => {
-  assert.deepEqual(gaitValues(NC, [10, -10, 5, -5]), [0, 0, 40, 20, -25, -35, 30, 30, -30, -30]);
+  assert.deepEqual(gaitValues(NC, [10, -10, 5, -5]), [0, 0, 40, 20, -35, -25, 30, 30, -30, -30]);
 });
 
 const BT = ROBOT_PROFILES.bittle;
@@ -630,7 +630,7 @@ test("finger I command carries head pan/tilt on joints 0 and 1 (round trip throu
   values[1] = -12;
   const pairs = decodeI(encodeCommand("I", jointPairs(NQ, clampToProfile(NQ, values))));
   assert.deepEqual(pairs.slice(0, 4), [0, 25, 1, -12]);
-  assert.deepEqual(pairs.slice(4), [8, 40, 9, 20, 10, -25, 11, -35, 12, 30, 13, 30, 14, -30, 15, -30]);
+  assert.deepEqual(pairs.slice(4), [8, 40, 9, 20, 10, -35, 11, -25, 12, 30, 13, 30, 14, -30, 15, -30]);
 });
 
 test("headFollowAngles: ear line tilted 20° (head toward a shoulder) adds rollGain × 20° of pan", () => {
@@ -751,7 +751,7 @@ test("Finger Tracking: straight fingers hold the standing pose on Nybble and Bit
 
 test("Finger Tracking: a full bend swings the shoulder 50° one way", () => {
   assert.deepEqual(fingerFlexValues(ROBOT_PROFILES.bittleX, [25, 25, 25, 25], 25), [0, 80, 80, 80, 80, 30, 30, 30, 30]);
-  assert.deepEqual(fingerFlexValues(NQ, [25, 25, 25, 25], 25), [0, 0, 80, 80, 20, 20, 30, 30, -30, -30]);
+  assert.deepEqual(fingerFlexValues(NQ, [25, 25, 25, 25], 25), [0, 0, 80, 80, -80, -80, 30, 30, -30, -30]);
 });
 
 test("Finger Tracking: Quaddle is unchanged", () => {
@@ -763,4 +763,8 @@ test("Finger Tracking: Bittle X straight fingers round-trip as the standing pose
   const BX = ROBOT_PROFILES.bittleX;
   const pairs = decodeI(encodeCommand("I", jointPairs(BX, fingerFlexValues(BX, [-25, -25, -25, -25], 25))));
   assert.deepEqual(pairs, [0, 0, 8, 30, 9, 30, 10, 30, 11, 30, 12, 30, 13, 30, 14, 30, 15, 30]);
+});
+
+test("Finger Tracking: classic Nybble's back legs tuck toward the rear too", () => {
+  assert.deepEqual(fingerFlexValues(ROBOT_PROFILES.nybble, [25, 25, 25, 25], 25), [0, 0, 80, 80, -80, -80, 30, 30, -30, -30]);
 });
