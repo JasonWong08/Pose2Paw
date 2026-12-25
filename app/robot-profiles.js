@@ -396,6 +396,12 @@ export function profileFromBanner(text) {
   return best ? best.id : null;
 }
 
+/** The robot's own answer (detectedId) vs the Robot menu (selectedId): the detected id when they differ, else null. */
+export function robotMismatch(selectedId, detectedId) {
+  if (!detectedId || !ROBOT_PROFILES[detectedId] || detectedId === selectedId) return null;
+  return detectedId;
+}
+
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [

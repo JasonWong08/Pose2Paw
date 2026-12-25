@@ -20,6 +20,7 @@ import {
   encodeCommand,
   splitIFrame,
   profileIdFromReply,
+  robotMismatch,
   neckAngles,
   shoulderAngle,
   elbowAngle,
@@ -738,4 +739,17 @@ test("Classic Nybble: same head and tail follow as Nybble Q (only the board and 
   assert.deepEqual(N.fingerHead, Q.fingerHead);
   assert.deepEqual(N.fingerTail, Q.fingerTail);
   assert.equal(headTailFollow({ pan: 5, tilt: 5 }, 30, false, N).tail, 0);
+});
+
+test("robotMismatch: warns only when the robot's answer and the menu differ", () => {
+  assert.equal(robotMismatch("bittle", "bittleX"), "bittleX");
+  assert.equal(robotMismatch("bittleX", "bittleXArm"), "bittleXArm");
+  assert.equal(robotMismatch("bittleX", "bittleX"), null);
+  assert.equal(robotMismatch("bittle", null), null); // not asked, or no answer
+  assert.equal(robotMismatch("bittle", "nope"), null); // unknown id
+});
+
+test("robotMismatch: a real ? reply round-trips to the warning", () => {
+  const detected = profileIdFromReply("Bittle X\r\n");
+  assert.equal(robotMismatch("quaddle", detected), "bittleX");
 });
